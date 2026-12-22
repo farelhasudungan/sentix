@@ -254,7 +254,7 @@ export function ChainStrategyPicker({
           </div>
         )
       ) : (
-        <div className="space-y-3 max-h-[260px] overflow-y-auto pr-0.5">
+        <div className="space-y-3 max-h-[260px] overflow-y-auto p-0.5">
           {/* Ranges Table */}
           {rangeOptions.length > 0 && (
             <div>
@@ -274,7 +274,7 @@ export function ChainStrategyPicker({
                       onClick={() => onSelectOption(opt)}
                       className={`w-full grid grid-cols-[1fr_auto_auto] items-center gap-2 px-2.5 py-2 rounded-[6px] border text-left transition-all cursor-pointer ${
                         isSel
-                          ? 'bg-[var(--accent-soft)] border-[var(--accent)] shadow-[0_0_0_1px_var(--accent)]'
+                          ? 'bg-[var(--accent-soft)] border-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
                           : 'bg-[var(--surface-2)]/50 border-[var(--line)] hover:border-[var(--line-strong)]'
                       }`}
                     >
@@ -315,7 +315,7 @@ export function ChainStrategyPicker({
                       onClick={() => onSelectOption(opt)}
                       className={`w-full grid grid-cols-[1fr_auto_auto] items-center gap-2 px-2.5 py-2 rounded-[6px] border text-left transition-all cursor-pointer ${
                         isSel
-                          ? 'bg-[var(--accent-soft)] border-[var(--accent)] shadow-[0_0_0_1px_var(--accent)]'
+                          ? 'bg-[var(--accent-soft)] border-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
                           : 'bg-[var(--surface-2)]/50 border-[var(--line)] hover:border-[var(--line-strong)]'
                       }`}
                     >

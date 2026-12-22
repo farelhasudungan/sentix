@@ -46,7 +46,7 @@ export function ExpiryTabs({
             onClick={() => onSelectExpiry(exp.timestamp)}
             className={`text-left px-3 py-2 rounded-[8px] border transition-all cursor-pointer ${
               active
-                ? 'bg-[var(--surface)] border-[var(--accent)] shadow-[0_0_0_1px_var(--accent)]'
+                ? 'bg-[var(--surface)] border-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
                 : 'bg-[var(--surface-2)]/60 border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)]'
             }`}
           >
