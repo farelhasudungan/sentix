@@ -1,4 +1,12 @@
-// Thetanuts API Types
+// Thetanuts API & Options Types
+
+export interface ThetanutsGreeks {
+  delta: number;
+  iv: number;
+  gamma: number;
+  theta: number;
+  vega: number;
+}
 
 export interface ThetanutsOrder {
   order: {
@@ -21,13 +29,7 @@ export interface ThetanutsOrder {
   chainId: number;
   optionBookAddress: string;
   nonce: string;
-  greeks?: {
-    delta: number;
-    iv: number;
-    gamma: number;
-    theta: number;
-    vega: number;
-  };
+  greeks?: ThetanutsGreeks;
 }
 
 export interface ThetanutsApiResponse {
@@ -38,23 +40,39 @@ export interface ThetanutsApiResponse {
   };
 }
 
-// Internal Option type for UI
+export type OptionStructure = 'Vanilla' | 'Spread' | 'Butterfly' | 'Condor';
+
 export interface Option {
   id: number;
   asset: string;
   coinName: string;
   currentPrice: number;
   type: 'CALL' | 'PUT';
-  strike: number;
-  premium: number;           // Total available premium in USD
-  pricePerContract: number;  // Price per single contract in USD
-  expiry: string;
-  expiryTimestamp: number;
-  apy: number;
+  structure: OptionStructure;
+  strike: number;              // Primary / first strike in USD
+  strikes: number[];           // All strikes in USD
+  strikeWidth: number;         // Width for bounded structures (Spread/Butterfly/Condor)
+  premium: number;             // Total available premium liquidity in USD
+  pricePerContract: number;    // Price per single contract in USD
+  expiry: string;              // Formatted relative label e.g. "1d"
+  expiryTimestamp: number;     // Unix timestamp in seconds
+  leverage: number;            // Spot / pricePerContract (vanilla) or max payout multiple
+  maxPayoutMultiple: number;   // Max gross payout / investment (0 = uncapped vanilla)
+  breakEven: number;           // Nearest break-even price in USD
+  apy: number;                 // Backwards-compatible alias for leverage
+  greeks?: ThetanutsGreeks;
   raw: ThetanutsOrder;
 }
 
-// User Position from the indexer API
+export interface QuotesPayload {
+  options: Option[];
+  marketData: Record<string, number>;
+  timestamp: string;
+  totalLiquidityUsd: number;
+  latencyMs: number;
+}
+
+// User Position from the Thetanuts indexer API
 export interface UserPosition {
   address: string;
   status: 'open' | 'settled';
@@ -89,158 +107,61 @@ export interface UserPosition {
   } | null;
 }
 
-// Chat types
-export interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-  recommendedTrade?: Option;
-}
+export type PositionStatus = 'ACTIVE' | 'EXPIRED' | 'WON' | 'LOST';
+export type MoneynessState = 'ITM' | 'NEAR' | 'OTM' | 'SETTLED';
 
-// Tournament Types
-export type TournamentStatus = 'upcoming' | 'live' | 'ended';
-
-export interface Tournament {
+export interface EnrichedPosition {
   id: string;
-  name: string;
-  description: string | null;
-  emoji: string;
-  prize_pool: string;
-  prize_distribution: PrizeDistribution[] | null;
-  start_date: string;
-  end_date: string;
-  status: TournamentStatus;
-  created_at: string;
-  updated_at: string;
-}
-
-// Prize distribution for each rank
-export interface PrizeDistribution {
-  rank: number;
-  amount: string;
-}
-
-export interface TournamentParticipant {
-  id: string;
-  tournament_id: string;
-  wallet_address: string;
-  joined_at: string;
-}
-
-export interface TournamentScore {
-  id: string;
-  tournament_id: string;
-  wallet_address: string;
-  total_premium_paid: number;
-  total_profit: number;
-  trade_count: number;
-  streak_days: number;
-  score: number;
-  rank: number | null;
-  last_trade_date: string | null;
-  updated_at: string;
-}
-
-export interface TournamentWithStats extends Tournament {
-  participant_count: number;
-  user_joined?: boolean;
-  user_rank?: number | null;
-}
-
-export interface LeaderboardEntry {
-  wallet_address: string;
-  score: number;
-  rank: number;
-  total_premium_paid: number;
-  total_profit: number;
-  trade_count: number;
-  streak_days: number;
-}
-
-// Scoring weights
-export const SCORING_WEIGHTS = {
-  premiumPaid: 0.4,   // 40%
-  profitRatio: 0.3,   // 30%
-  tradeCount: 0.2,    // 20%
-  streakDays: 0.1,    // 10%
-} as const;
-
-// Feed Types
-export interface AttachedTrade {
   asset: string;
   type: 'CALL' | 'PUT';
+  structure: OptionStructure;
   strike: number;
+  strikes: number[];
+  premium: number;
+  numContracts: number;
+  entryTimestamp: number;
+  createdDate: string;
   expiry: string;
   expiryTimestamp: number;
-  premium: number;
-  currentPrice: number;
+  expiresIn: string;
+  status: PositionStatus;
+  // Realized (settled) values
+  payout: number;
+  pnl: number;
+  pnlPercent: number;
+  settlementPrice: number | null;
+  // Live mark-to-market values (using current spot)
+  spotPrice: number | null;
+  breakEven: number;
+  estimatedPayout: number;
+  estimatedPnl: number;
+  estimatedPnlPercent: number;
+  moneyness: MoneynessState;
+  entryTxHash: string;
+  closeTxHash: string;
+  raw: UserPosition;
 }
 
-export interface FeedPost {
-  id: string;
-  wallet_address: string;
-  content: string;
-  attached_trade: AttachedTrade | null;
-  created_at: string;
-  updated_at: string;
-  like_count: number;
-  comment_count: number;
-  user_liked?: boolean;
+// Candlestick Chart Types
+export type CandleInterval = '1m' | '5m' | '15m' | '30m' | '1h';
+
+export interface Candle {
+  time: number; // Unix timestamp in seconds
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
 }
 
-export interface FeedComment {
-  id: string;
-  post_id: string;
-  wallet_address: string;
-  content: string;
-  created_at: string;
-}
+// App Theme & Execution State
+export type ThemeMode = 'light' | 'dark';
 
-export interface FeedLike {
-  id: string;
-  post_id: string;
-  wallet_address: string;
-  created_at: string;
-}
-
-// Social Analysis Types (AI-powered Twitter/X analysis)
-export type SentimentType = 'bullish' | 'bearish' | 'neutral';
-
-export interface WhitelistedAccount {
-  id: string;
-  username: string;
-  twitter_id: string | null;
-  display_name: string;
-  description: string | null;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface SuggestedTrade {
-  asset: string;
-  type: 'CALL' | 'PUT';
-  strike: number;
-  expiry: string;
-  expiryTimestamp: number;
-  premium: number;
-  pricePerContract: number;
-  currentPrice: number;
-  leverage: number;
-}
-
-export interface SocialAnalysisPost {
-  id: string;
-  tweet_id: string;
-  account_username: string;
-  account_display_name: string;
-  content: string;
-  tweet_url: string;
-  posted_at: string;
-  assets_mentioned: string[];
-  sentiment: SentimentType;
-  sentiment_confidence: number;
-  ai_summary: string;
-  suggested_trade: SuggestedTrade | null;
-  analyzed_at: string;
-  created_at: string;
-}
+export type TradeExecutionPhase =
+  | 'idle'
+  | 'switching_chain'
+  | 'approving'
+  | 'signing'
+  | 'confirming'
+  | 'confirmed'
+  | 'error';

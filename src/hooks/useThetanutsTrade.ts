@@ -1,185 +1,141 @@
-'use client'
+'use client';
 
-import { useAccount, useWriteContract, useWaitForTransactionReceipt, useSwitchChain, useConfig } from 'wagmi'
-import { waitForTransactionReceipt, readContract } from 'wagmi/actions'
-import { OPTION_BOOK_ABI, ERC20_ABI } from '@/lib/contracts/abi'
-import { triggerSync } from '@/lib/api/positions'
-import { useWalletModal } from '@/context/WalletModalContext'
-import { REFERRER_ADDRESS, USDC_ADDRESS, BASE_CHAIN_ID } from '@/lib/constants'
-import type { Option } from '@/types'
+import { useState, useCallback } from 'react';
+import {
+  useAccount,
+  useWriteContract,
+  useSwitchChain,
+  useConfig,
+} from 'wagmi';
+import { waitForTransactionReceipt, readContract } from 'wagmi/actions';
+import { useQueryClient } from '@tanstack/react-query';
+import { OPTION_BOOK_ABI, ERC20_ABI } from '@/lib/contracts/abi';
+import { triggerSync } from '@/lib/api/positions';
+import { useWalletModal } from '@/context/WalletModalContext';
+import { REFERRER_ADDRESS, USDC_ADDRESS, BASE_CHAIN_ID } from '@/lib/constants';
+import type { Option, TradeExecutionPhase } from '@/types';
 
-const APPROVAL_LIMIT = BigInt(1000_000000) // 1000 USDC (6 decimals)
+const APPROVAL_LIMIT = BigInt(1000_000000); // 1000 USDC (6 decimals)
 
-// Helper function to record trade in active tournaments
-async function recordTournamentTrade(
-  walletAddress: string, 
-  premiumPaid: number, 
-  profit: number = 0
-): Promise<void> {
-  try {
-    // Fetch active tournaments user is enrolled in
-    const response = await fetch(`/api/tournaments?wallet=${walletAddress}`)
-    if (!response.ok) return
-    
-    const tournaments = await response.json()
-    
-    // Find live tournaments user has joined
-    const liveTournaments = tournaments.filter(
-      (t: { status: string; user_joined: boolean }) => t.status === 'live' && t.user_joined
-    )
-    
-    // Record trade score for each active tournament
-    for (const tournament of liveTournaments) {
-      try {
-        await fetch(`/api/tournaments/${tournament.id}/score`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ walletAddress, premiumPaid, profit }),
-        })
-        console.log(`Tournament score updated for ${tournament.name}`)
-      } catch (err) {
-        console.error(`Failed to update tournament score:`, err)
-      }
-    }
-  } catch (error) {
-    console.error('Failed to record tournament trade:', error)
-  }
+export interface ExecuteTradeResult {
+  status: 'success' | 'connecting_wallet' | 'invalid_amount' | 'error';
+  hash?: `0x${string}`;
+  error?: string;
 }
 
 export function useThetanutsTrade() {
-  const config = useConfig()
-  const { isConnected, address, chainId } = useAccount()
-  const { openWalletModal } = useWalletModal()
-  const { writeContractAsync, isPending, data: hash } = useWriteContract()
-  const { switchChainAsync } = useSwitchChain()
+  const config = useConfig();
+  const queryClient = useQueryClient();
+  const { isConnected, address, chainId } = useAccount();
+  const { openWalletModal } = useWalletModal();
+  const { writeContractAsync } = useWriteContract();
+  const { switchChainAsync } = useSwitchChain();
 
-  const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
-    hash,
-  })
+  const [phase, setPhase] = useState<TradeExecutionPhase>('idle');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [lastTxHash, setLastTxHash] = useState<`0x${string}` | null>(null);
 
-  // Ensure we're on Base chain
+  const resetPhase = useCallback(() => {
+    setPhase('idle');
+    setErrorMessage(null);
+  }, []);
+
   const ensureBaseChain = async (): Promise<boolean> => {
     if (chainId !== BASE_CHAIN_ID) {
+      setPhase('switching_chain');
       try {
-        console.log('Switching to Base chain...')
-        await switchChainAsync({ chainId: BASE_CHAIN_ID })
-        return true
-      } catch (error) {
-        console.error('Failed to switch chain:', error)
-        return false
+        await switchChainAsync({ chainId: BASE_CHAIN_ID });
+        return true;
+      } catch {
+        return false;
       }
     }
-    return true
-  }
+    return true;
+  };
 
-  // Check existing USDC allowance
   const checkAllowance = async (spender: `0x${string}`): Promise<bigint> => {
-    if (!address) return BigInt(0)
-
+    if (!address) return BigInt(0);
     try {
       const allowance = await readContract(config, {
+        chainId: BASE_CHAIN_ID,
         address: USDC_ADDRESS as `0x${string}`,
         abi: ERC20_ABI,
         functionName: 'allowance',
         args: [address, spender],
-      })
-      console.log('Current USDC allowance:', allowance?.toString())
-      return allowance as bigint
-    } catch (error) {
-      console.error('Failed to check allowance:', error)
-      return BigInt(0)
+      });
+      return (allowance as bigint) ?? BigInt(0);
+    } catch {
+      return BigInt(0);
     }
-  }
+  };
 
-  // Request USDC approval and wait for confirmation
-  const requestApproval = async (spender: `0x${string}`, amount: bigint): Promise<`0x${string}` | null> => {
-    if (!address) return null
-
-    try {
-      console.log('Requesting USDC approval for amount:', amount.toString())
-      const hash = await writeContractAsync({
-        chainId: BASE_CHAIN_ID,
-        address: USDC_ADDRESS as `0x${string}`,
-        abi: ERC20_ABI,
-        functionName: 'approve',
-        args: [spender, amount],
-      })
-
-      console.log('Approval transaction submitted:', hash)
-      return hash
-    } catch (error) {
-      console.error('Approval failed:', error)
-      return null
-    }
-  }
-
-  const executeTrade = async (currentOption: Option, investmentAmount: string, opts?: { exactApproval?: boolean }) => {
+  const executeTrade = async (
+    currentOption: Option,
+    investmentAmount: string,
+    opts?: { exactApproval?: boolean }
+  ): Promise<ExecuteTradeResult> => {
+    setErrorMessage(null);
     const amount = parseFloat(investmentAmount) || 0;
-    
-    // Validate amount - must be positive
+
     if (amount <= 0) {
       return { status: 'invalid_amount', error: 'Amount must be greater than 0' };
     }
 
-    // Check wallet connection first
-    if (!isConnected) {
+    if (!isConnected || !address) {
       openWalletModal();
       return { status: 'connecting_wallet' };
     }
 
-    // Ensure we're on Base chain
     const onBase = await ensureBaseChain();
     if (!onBase) {
+      setPhase('error');
+      setErrorMessage('Please switch to Base network to continue.');
       return { status: 'error', error: 'Please switch to Base network' };
     }
 
-    // Convert user input (USD) to USDC units (6 decimals)
     const amountInUsdcUnits = BigInt(Math.floor(amount * 1_000_000));
-    
-    // Calculate numContracts
     const pricePerContract = BigInt(currentOption.raw.order.price);
     let numContractsBigInt = (amountInUsdcUnits * BigInt(1e8)) / pricePerContract;
-    
-    // Cap numContracts to not exceed maxCollateralUsable from the order
+
     const maxCollateralUsable = BigInt(currentOption.raw.order.maxCollateralUsable);
     if (numContractsBigInt > maxCollateralUsable) {
-      console.warn(`Capping numContracts from ${numContractsBigInt.toString()} to ${maxCollateralUsable.toString()}`);
       numContractsBigInt = maxCollateralUsable;
     }
 
     const optionBookAddress = currentOption.raw.optionBookAddress as `0x${string}`;
 
-    // Check existing allowance before requesting approval
+    // Step 1: Check and request USDC allowance if needed
     const currentAllowance = await checkAllowance(optionBookAddress);
-    
     if (currentAllowance < amountInUsdcUnits) {
-      // Need to request approval: exact amount, or pad up to $1000 to avoid an
-      // approval txn on every order.
+      setPhase('approving');
       const approvalAmount = opts?.exactApproval
         ? amountInUsdcUnits
-        : amountInUsdcUnits > APPROVAL_LIMIT ? amountInUsdcUnits : APPROVAL_LIMIT;
-      console.log(`Insufficient allowance (${currentAllowance.toString()}), requesting approval for ${approvalAmount.toString()}`);
-      const approvalHash = await requestApproval(optionBookAddress, approvalAmount);
-      if (!approvalHash) {
-        return { status: 'error', error: 'Failed to approve USDC' };
-      }
+        : amountInUsdcUnits > APPROVAL_LIMIT
+          ? amountInUsdcUnits
+          : APPROVAL_LIMIT;
 
-      // Wait for approval transaction to be confirmed before sending trade
-      console.log('Waiting for approval confirmation...');
       try {
-        await waitForTransactionReceipt(config, { 
+        const approvalHash = await writeContractAsync({
+          chainId: BASE_CHAIN_ID,
+          address: USDC_ADDRESS as `0x${string}`,
+          abi: ERC20_ABI,
+          functionName: 'approve',
+          args: [optionBookAddress, approvalAmount],
+        });
+
+        await waitForTransactionReceipt(config, {
           hash: approvalHash,
           confirmations: 1,
         });
-        console.log('Approval confirmed!');
-      } catch (error) {
-        console.error('Approval confirmation failed:', error);
-        return { status: 'error', error: 'Approval transaction failed' };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'USDC approval rejected';
+        setPhase('error');
+        setErrorMessage(msg.split('\n')[0]);
+        return { status: 'error', error: msg };
       }
-    } else {
-      console.log(`Sufficient allowance exists (${currentAllowance.toString()}), skipping approval`);
     }
 
+    // Step 2: Fill option order on OptionBook
     const orderArgs = {
       maker: currentOption.raw.order.maker as `0x${string}`,
       orderExpiryTimestamp: BigInt(currentOption.raw.order.orderExpiryTimestamp),
@@ -189,45 +145,65 @@ export function useThetanutsTrade() {
       implementation: currentOption.raw.order.implementation as `0x${string}`,
       isLong: currentOption.raw.order.isLong,
       maxCollateralUsable: BigInt(currentOption.raw.order.maxCollateralUsable),
-      strikes: currentOption.raw.order.strikes.map(s => BigInt(s)),
+      strikes: currentOption.raw.order.strikes.map((s) => BigInt(s)),
       expiry: BigInt(currentOption.raw.order.expiry),
       price: BigInt(currentOption.raw.order.price),
       extraOptionData: currentOption.raw.order.extraOptionData as `0x${string}`,
-      numContracts: numContractsBigInt
+      numContracts: numContractsBigInt,
     };
 
-    const referrer = REFERRER_ADDRESS;
-
     try {
+      setPhase('signing');
       const tradeHash = await writeContractAsync({
         chainId: BASE_CHAIN_ID,
         address: optionBookAddress,
         abi: OPTION_BOOK_ABI,
         functionName: 'fillOrder',
-        args: [orderArgs, currentOption.raw.signature as `0x${string}`, referrer as `0x${string}`],
+        args: [
+          orderArgs,
+          currentOption.raw.signature as `0x${string}`,
+          REFERRER_ADDRESS as `0x${string}`,
+        ],
       });
-      
-      // Trigger indexer sync
+
+      setPhase('confirming');
+      setLastTxHash(tradeHash);
+
+      await waitForTransactionReceipt(config, {
+        hash: tradeHash,
+        confirmations: 1,
+      });
+
+      setPhase('confirmed');
+
+      // Trigger indexer sync and refresh cached queries
       triggerSync().catch(console.error);
-      
-      // Record trade for tournament scoring (async, don't block)
-      if (address) {
-        recordTournamentTrade(address, amount, 0).catch(console.error);
-      }
-      
+      queryClient.invalidateQueries({ queryKey: ['user-positions'] });
+      queryClient.invalidateQueries({ queryKey: ['user-history'] });
+      queryClient.invalidateQueries({ queryKey: ['thetanuts-quotes-v2'] });
+
       return { status: 'success', hash: tradeHash };
-    } catch (error) {
-      console.error('Trade execution failed:', error);
-      return { status: 'error', error };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Transaction rejected';
+      setPhase('error');
+      setErrorMessage(msg.split('\n')[0]);
+      return { status: 'error', error: msg };
     }
-  }
+  };
+
+  const isBusy =
+    phase === 'switching_chain' ||
+    phase === 'approving' ||
+    phase === 'signing' ||
+    phase === 'confirming';
 
   return {
     executeTrade,
-    isPending,
-    isConfirming,
-    isConfirmed,
-    isConnected
-  }
+    phase,
+    isBusy,
+    errorMessage,
+    lastTxHash,
+    resetPhase,
+    isConnected,
+  };
 }
-

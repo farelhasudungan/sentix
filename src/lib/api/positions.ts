@@ -1,49 +1,32 @@
 import { formatUnits } from 'viem';
-import { REFERRER_ADDRESS, INDEXER_BASE_URL } from '@/lib/constants';
-import type { UserPosition } from '@/types';
+import { REFERRER_ADDRESS, INDEXER_BASE_URL, STRIKE_DECIMALS } from '@/lib/constants';
+import {
+  getBreakEven,
+  getStructureType,
+  payoutAtPrice,
+  parseStrikeValues,
+} from '@/lib/api/payouts';
+import type { EnrichedPosition, MoneynessState, PositionStatus, UserPosition } from '@/types';
 
-/**
- * Trigger sync after a trade
- * @returns {Promise<boolean>} True if sync was triggered successfully, false otherwise
- */
 export async function triggerSync(): Promise<boolean> {
   try {
-    const response = await fetch(`${INDEXER_BASE_URL}/update`, {
-      method: 'POST',
-    });
+    const response = await fetch(`${INDEXER_BASE_URL}/update`, { method: 'POST' });
     const data = await response.json();
-    
-    if (data.status === 'skipped') {
-      console.log('Sync skipped, will retry...');
-      return false;
-    }
-    
-    console.log('Sync triggered successfully');
-    return true;
+    return data.status !== 'skipped';
   } catch (error) {
-    console.error('Failed to trigger sync:', error);
+    console.error('Failed to trigger indexer sync:', error);
     return false;
   }
 }
 
-/**
- * Fetch user's open positions (filtered by platform referrer)
- * @param {string} userAddress - User's wallet address
- * @returns {Promise<UserPosition[]>} Array of user's open positions
- */
 export async function fetchUserPositions(userAddress: string): Promise<UserPosition[]> {
   if (!userAddress) return [];
-  
   try {
     const response = await fetch(`${INDEXER_BASE_URL}/user/${userAddress}/positions`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch positions: ${response.statusText}`);
-    }
+    if (!response.ok) throw new Error(`Failed to fetch positions: ${response.statusText}`);
     const data: UserPosition[] = await response.json();
-    
-    // Filter by platform referrer
     return data.filter(
-      p => p.referrer.toLowerCase() === REFERRER_ADDRESS.toLowerCase()
+      (p) => p.referrer?.toLowerCase() === REFERRER_ADDRESS.toLowerCase()
     );
   } catch (error) {
     console.error('Failed to fetch user positions:', error);
@@ -51,24 +34,14 @@ export async function fetchUserPositions(userAddress: string): Promise<UserPosit
   }
 }
 
-/**
- * Fetch user's settled/closed history (filtered by platform referrer)
- * @param {string} userAddress - User's wallet address
- * @returns {Promise<UserPosition[]>} Array of user's settled/closed history
- */
 export async function fetchUserHistory(userAddress: string): Promise<UserPosition[]> {
   if (!userAddress) return [];
-  
   try {
     const response = await fetch(`${INDEXER_BASE_URL}/user/${userAddress}/history`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch history: ${response.statusText}`);
-    }
+    if (!response.ok) throw new Error(`Failed to fetch history: ${response.statusText}`);
     const data: UserPosition[] = await response.json();
-    
-    // Filter by platform referrer
     return data.filter(
-      p => p.referrer.toLowerCase() === REFERRER_ADDRESS.toLowerCase()
+      (p) => p.referrer?.toLowerCase() === REFERRER_ADDRESS.toLowerCase()
     );
   } catch (error) {
     console.error('Failed to fetch user history:', error);
@@ -76,62 +49,129 @@ export async function fetchUserHistory(userAddress: string): Promise<UserPositio
   }
 }
 
-/**
- * Helper to determine if option is CALL or PUT from optionType
- * @param {number} optionType - Option type (0 for CALL, 1 for PUT)
- * @returns {'CALL' | 'PUT'} Option type label
- */
 export function getOptionTypeLabel(optionType: number): 'CALL' | 'PUT' {
   return optionType % 2 === 0 ? 'CALL' : 'PUT';
 }
 
-/**
- * Helper to format position for display
- * @param {UserPosition} position - User's position
- * @returns {UserPosition} Formatted position
- */
-export function formatPosition(position: UserPosition) {
+export function formatPosition(
+  position: UserPosition,
+  marketData: Record<string, number> = {}
+): EnrichedPosition {
   const decimals = position.collateralDecimals || 6;
-  const strikeDecimals = 8;
-  
   const premium = parseFloat(formatUnits(BigInt(position.entryPremium), decimals));
-  const strikes = position.strikes.map(s => parseFloat(formatUnits(BigInt(s), strikeDecimals)));
+  const strikes = parseStrikeValues(position.strikes);
   const numContracts = parseFloat(formatUnits(BigInt(position.numContracts), decimals));
-  
+  const type = getOptionTypeLabel(position.optionType);
+  const isCall = type === 'CALL';
+  const structure = getStructureType(position.strikes.length);
+
   const expiryDate = new Date(position.expiryTimestamp * 1000);
   const createdDate = new Date(position.entryTimestamp * 1000);
   const now = new Date();
   const isExpired = expiryDate < now;
-  const diffTime = Math.abs(expiryDate.getTime() - now.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  
-  let payout = 0;
-  if (position.settlement && position.settlement.payoutBuyer) {
-    payout = parseFloat(formatUnits(BigInt(position.settlement.payoutBuyer), decimals));
-  }
-  
-  const status = position.status === 'open' 
-    ? (isExpired ? 'EXPIRED' : 'ACTIVE')
-    : (payout >= premium ? 'WON' : 'LOST');
+  const diffDays = Math.ceil(Math.abs(expiryDate.getTime() - now.getTime()) / 86400000);
 
-  let expiresIn = '';
-  if (status === 'ACTIVE') expiresIn = `${diffDays}d`;
-  else if (status === 'EXPIRED') expiresIn = 'Expired';
-  else expiresIn = 'Settled';
+  let payout = 0;
+  let settlementPrice: number | null = null;
+  if (position.settlement) {
+    if (position.settlement.payoutBuyer) {
+      payout = parseFloat(formatUnits(BigInt(position.settlement.payoutBuyer), decimals));
+    }
+    if (position.settlement.settlementPrice) {
+      settlementPrice = parseFloat(
+        formatUnits(BigInt(position.settlement.settlementPrice), STRIKE_DECIMALS)
+      );
+    }
+  }
+
+  const status: PositionStatus =
+    position.status === 'open'
+      ? isExpired
+        ? 'EXPIRED'
+        : 'ACTIVE'
+      : payout >= premium
+        ? 'WON'
+        : 'LOST';
+
+  const expiresIn =
+    status === 'ACTIVE' ? `${diffDays}d` : status === 'EXPIRED' ? 'Awaiting settlement' : 'Settled';
+
+  const spotPrice =
+    typeof marketData[position.underlyingAsset] === 'number' &&
+    marketData[position.underlyingAsset] > 0
+      ? marketData[position.underlyingAsset]
+      : null;
+
+  const pricePerContract = numContracts > 0 ? premium / numContracts : 0;
+  const breakEven = getBreakEven(
+    position.strikes,
+    isCall,
+    pricePerContract,
+    spotPrice ?? strikes[0] ?? 0
+  );
+
+  // Live mark-to-market estimate for open positions using current spot
+  let estimatedPayout = payout;
+  let estimatedPnl = payout - premium;
+  let moneyness: MoneynessState = 'SETTLED';
+
+  if (status === 'ACTIVE' || status === 'EXPIRED') {
+    if (spotPrice !== null) {
+      estimatedPayout = payoutAtPrice(position.strikes, isCall, numContracts, spotPrice);
+      estimatedPnl = estimatedPayout - premium;
+
+      if (estimatedPnl > 0) {
+        moneyness = 'ITM';
+      } else if (
+        estimatedPayout > 0 ||
+        (breakEven > 0 && Math.abs(spotPrice - breakEven) / breakEven <= 0.02)
+      ) {
+        moneyness = 'NEAR';
+      } else {
+        moneyness = 'OTM';
+      }
+    } else {
+      estimatedPayout = 0;
+      estimatedPnl = 0;
+      moneyness = 'OTM';
+    }
+  }
+
+  const pnl = payout - premium;
+  const pnlPercent = premium > 0 ? (pnl / premium) * 100 : 0;
+  const estimatedPnlPercent = premium > 0 ? (estimatedPnl / premium) * 100 : 0;
 
   return {
     id: position.address,
     asset: position.underlyingAsset,
-    type: getOptionTypeLabel(position.optionType),
+    type,
+    structure,
     strike: strikes[0] || 0,
+    strikes,
     premium,
     numContracts,
-    createdDate: createdDate.toLocaleDateString(),
-    expiry: expiryDate.toLocaleDateString(),
+    entryTimestamp: position.entryTimestamp,
+    createdDate: createdDate.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    }),
+    expiry: expiryDate.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    }),
+    expiryTimestamp: position.expiryTimestamp,
     expiresIn,
     status,
-    pnl: payout - premium,
-    pnlPercent: premium > 0 ? ((payout - premium) / premium) * 100 : 0,
+    payout,
+    pnl,
+    pnlPercent,
+    settlementPrice,
+    spotPrice,
+    breakEven,
+    estimatedPayout,
+    estimatedPnl,
+    estimatedPnlPercent,
+    moneyness,
     entryTxHash: position.entryTxHash,
     closeTxHash: position.closeTxHash,
     raw: position,
