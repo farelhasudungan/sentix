@@ -31,11 +31,14 @@ export function getStrikeWidth(strikes: (bigint | number | string)[]): number {
   if (k.length === 4) {
     return Math.abs(k[1] - k[0]);
   }
+  if (k.length > 4) {
+    return Math.max(...k) - Math.min(...k);
+  }
   return 0;
 }
 
 /**
- * Calculate max gross payout for bounded structures (Spread / Butterfly / Condor)
+ * Calculate max gross payout for bounded structures (Spread / Binary / Butterfly / Condor)
  */
 export function calculateMaxPayout(strikeWidth: number, numContracts: number): number {
   return strikeWidth * numContracts;
@@ -57,7 +60,7 @@ export function calculateMaxNetProfit(
 
 /**
  * Calculate gross payout at settlement for a given price.
- * Handles Vanilla (1 strike), Spreads (2), Butterflies (3), and Condors (4).
+ * Handles Vanilla (1 strike), Spreads/Binaries (2), Butterflies (3), and Condors (4).
  */
 export function payoutAtPrice(
   strikes: (bigint | number | string)[],
@@ -111,9 +114,39 @@ export function payoutAtPrice(
 }
 
 /**
- * Get option structure type label
+ * Calculate net PnL at settlement for a short/writer position (SELL side).
  */
-export function getStructureType(strikeCount: number): OptionStructure {
+export function sellerPnlAtPrice(
+  strikes: (bigint | number | string)[],
+  isCall: boolean,
+  numContracts: number,
+  premiumReceivedUsd: number,
+  settlementPrice: number
+): number {
+  return premiumReceivedUsd - payoutAtPrice(strikes, isCall, numContracts, settlementPrice);
+}
+
+function toTitleLabel(raw: string): string {
+  return raw
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+/**
+ * Get option structure type label dynamically using strike count and optional API metadata.
+ */
+export function getStructureType(
+  strikeCount: number,
+  meta?: { type?: string; product?: string; ticker?: string; name?: string }
+): OptionStructure {
+  const typeLower = meta?.type?.toLowerCase() ?? '';
+  const productLower = meta?.product?.toLowerCase() ?? '';
+
+  if (typeLower.includes('binar') || productLower.includes('binar')) {
+    return 'Binary';
+  }
+
   switch (strikeCount) {
     case 1:
       return 'Vanilla';
@@ -124,6 +157,9 @@ export function getStructureType(strikeCount: number): OptionStructure {
     case 4:
       return 'Condor';
     default:
+      if (meta?.product) return toTitleLabel(meta.product);
+      if (meta?.type) return toTitleLabel(meta.type);
+      if (strikeCount > 4) return `${strikeCount}-Leg`;
       return 'Vanilla';
   }
 }

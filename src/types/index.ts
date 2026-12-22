@@ -10,7 +10,7 @@ export interface ThetanutsGreeks {
 
 export interface ThetanutsOrder {
   order: {
-    ticker: string;
+    ticker?: string;
     maker: string;
     orderExpiryTimestamp: number;
     collateral: string;
@@ -22,8 +22,11 @@ export interface ThetanutsOrder {
     strikes: number[];
     expiry: number;
     price: string;
-    numContracts: string;
+    numContracts?: string | number;
     extraOptionData: string;
+    type?: string;
+    product?: string;
+    name?: string;
   };
   signature: string;
   chainId: number;
@@ -40,7 +43,15 @@ export interface ThetanutsApiResponse {
   };
 }
 
-export type OptionStructure = 'Vanilla' | 'Spread' | 'Butterfly' | 'Condor';
+export type OptionStructure =
+  | 'Vanilla'
+  | 'Binary'
+  | 'Spread'
+  | 'Butterfly'
+  | 'Condor'
+  | (string & {});
+
+export type OrderSide = 'BUY' | 'SELL';
 
 export interface Option {
   id: number;
@@ -48,25 +59,50 @@ export interface Option {
   coinName: string;
   currentPrice: number;
   type: 'CALL' | 'PUT';
+  side: OrderSide;
   structure: OptionStructure;
+  displayTicker: string;
+  productLabel?: string;
   strike: number;              // Primary / first strike in USD
   strikes: number[];           // All strikes in USD
-  strikeWidth: number;         // Width for bounded structures (Spread/Butterfly/Condor)
-  premium: number;             // Total available premium liquidity in USD
-  pricePerContract: number;    // Price per single contract in USD
-  expiry: string;              // Formatted relative label e.g. "1d"
+  strikeWidth: number;         // Width for bounded structures (Spread/Binary/Butterfly/Condor)
+  premium: number;             // Available liquidity in collateral token units (for BUY) or max collateral capacity (for SELL)
+  pricePerContract: number;    // Price per single contract (USD for BUY / USD-collateral SELL; base token units for covered calls)
+  collateralAddress: string;
+  collateralSymbol: string;
+  collateralDecimals: number;
+  collateralIsUsd: boolean;
+  deliveryTokenSymbol?: string;
+  maxCollateral: number;
+  maxContracts: number;
+  yieldPct?: number;
+  aprPct?: number;
+  expiry: string;              // Formatted relative label e.g. "1d" or "3h"
   expiryTimestamp: number;     // Unix timestamp in seconds
   leverage: number;            // Spot / pricePerContract (vanilla) or max payout multiple
   maxPayoutMultiple: number;   // Max gross payout / investment (0 = uncapped vanilla)
   breakEven: number;           // Nearest break-even price in USD
-  apy: number;                 // Backwards-compatible alias for leverage
+  apy: number;                 // Backwards-compatible alias for leverage / apr
   greeks?: ThetanutsGreeks;
   raw: ThetanutsOrder;
+}
+
+export interface AssetMarketSummary {
+  asset: string;
+  count: number;
+  buyCount: number;
+  sellCount: number;
+  structures: string[];
+  totalLiquidityUsd: number;
 }
 
 export interface QuotesPayload {
   options: Option[];
   marketData: Record<string, number>;
+  assets: string[];
+  assetStats: Record<string, AssetMarketSummary>;
+  structures: string[];
+  totalRawOrders: number;
   timestamp: string;
   totalLiquidityUsd: number;
   latencyMs: number;

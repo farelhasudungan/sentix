@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Candle, CandleInterval } from '@/types';
 
-const VALID_ASSETS = new Set(['BTC', 'ETH', 'SOL', 'BNB', 'XRP']);
+const ASSET_SYMBOL_RE = /^[A-Z0-9]{1,12}$/;
 const VALID_INTERVALS = new Set<CandleInterval>([
   '1m',
   '5m',
@@ -262,8 +262,8 @@ export async function GET(request: NextRequest) {
   const toParam = request.nextUrl.searchParams.get('to');
   const limitParam = request.nextUrl.searchParams.get('limit');
 
-  if (!VALID_ASSETS.has(asset)) {
-    return NextResponse.json({ error: 'Unsupported asset' }, { status: 400 });
+  if (!ASSET_SYMBOL_RE.test(asset)) {
+    return NextResponse.json({ error: 'Unsupported asset symbol' }, { status: 400 });
   }
   const interval: CandleInterval = VALID_INTERVALS.has(intervalParam) ? intervalParam : '15m';
 

@@ -1,15 +1,9 @@
 /**
- * Shared financial & date formatters 
+ * Shared financial & date formatters
  */
 
 export function fmtPrice(value: number): string {
   if (!Number.isFinite(value)) return '—';
-  if (value >= 10000) {
-    return value.toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-  }
   if (value >= 100) {
     return value.toLocaleString('en-US', {
       minimumFractionDigits: 2,
@@ -22,9 +16,21 @@ export function fmtPrice(value: number): string {
       maximumFractionDigits: 3,
     });
   }
+  if (value >= 0.01) {
+    return value.toLocaleString('en-US', {
+      minimumFractionDigits: 3,
+      maximumFractionDigits: 4,
+    });
+  }
+  if (value >= 0.0001) {
+    return value.toLocaleString('en-US', {
+      minimumFractionDigits: 5,
+      maximumFractionDigits: 6,
+    });
+  }
   return value.toLocaleString('en-US', {
-    minimumFractionDigits: 3,
-    maximumFractionDigits: 4,
+    minimumFractionDigits: 6,
+    maximumFractionDigits: 8,
   });
 }
 
@@ -36,7 +42,13 @@ export function fmtStrike(value: number): string {
   if (value >= 10) {
     return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
   }
-  return value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+  if (value >= 0.01) {
+    return value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+  }
+  if (value >= 0.0001) {
+    return value.toLocaleString('en-US', { maximumFractionDigits: 6 });
+  }
+  return value.toLocaleString('en-US', { maximumFractionDigits: 8 });
 }
 
 export function fmtShortStrike(value: number): string {
@@ -51,7 +63,13 @@ export function fmtShortStrike(value: number): string {
   if (value >= 10) {
     return value.toLocaleString('en-US', { maximumFractionDigits: 1 });
   }
-  return value.toLocaleString('en-US', { maximumFractionDigits: 3 });
+  if (value >= 0.01) {
+    return value.toLocaleString('en-US', { maximumFractionDigits: 3 });
+  }
+  if (value >= 0.0001) {
+    return value.toLocaleString('en-US', { maximumFractionDigits: 5 });
+  }
+  return value.toLocaleString('en-US', { maximumFractionDigits: 7 });
 }
 
 export function fmtUsd(value: number, digits = 2): string {
@@ -72,6 +90,28 @@ export function fmtUsdcPrecise(value: number): string {
   }
   const rounded = Math.floor(Math.abs(value) * 1e6) / 1e6;
   return `${value < 0 ? '-' : ''}$${rounded.toFixed(6).replace(/\.?0+$/, '')}`;
+}
+
+export function fmtTokenAmount(value: number, symbol: string, isUsd = false): string {
+  if (!Number.isFinite(value)) return '—';
+  if (isUsd) {
+    if (symbol === 'USDC') return fmtUsd(value);
+    return `${fmtUsd(value)} ${symbol}`;
+  }
+  const abs = Math.abs(value);
+  let formatted: string;
+  if (abs === 0) {
+    formatted = '0';
+  } else if (abs >= 100) {
+    formatted = value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  } else if (abs >= 1) {
+    formatted = value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+  } else if (abs >= 0.001) {
+    formatted = value.toLocaleString('en-US', { maximumFractionDigits: 5 });
+  } else {
+    formatted = value.toLocaleString('en-US', { maximumFractionDigits: 6 });
+  }
+  return `${formatted} ${symbol}`;
 }
 
 export function fmtSignedUsd(value: number): string {
@@ -99,6 +139,7 @@ export function fmtMultiple(value: number): string {
 export function formatExpiryTabTitle(timestampSec: number): {
   title: string;
   subtitle: string;
+  isHourly: boolean;
 } {
   const date = new Date(timestampSec * 1000);
   const now = new Date();
@@ -112,13 +153,35 @@ export function formatExpiryTabTitle(timestampSec: number): {
   const monthShort = date.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
   const hh = date.getUTCHours().toString().padStart(2, '0');
   const mm = date.getUTCMinutes().toString().padStart(2, '0');
+  const isHourly = dayDiff === 0 && hh !== '08';
 
-  let title = weekday;
-  if (dayDiff === 0) title = 'Today';
-  else if (dayDiff === 1) title = 'Tomorrow';
+  if (dayDiff === 0) {
+    return {
+      title: isHourly ? `${hh}:${mm} UTC` : 'Today',
+      subtitle: `${dayNum} ${monthShort} · ${hh}:${mm} UTC`,
+      isHourly,
+    };
+  }
+
+  if (dayDiff === 1) {
+    return {
+      title: 'Tomorrow',
+      subtitle: `${dayNum} ${monthShort} · ${hh}:${mm} UTC`,
+      isHourly: false,
+    };
+  }
+
+  if (dayDiff >= 2 && dayDiff <= 6) {
+    return {
+      title: weekday,
+      subtitle: `${dayNum} ${monthShort} · ${hh}:${mm} UTC`,
+      isHourly: false,
+    };
+  }
 
   return {
-    title,
-    subtitle: `${dayNum} ${monthShort} · ${hh}:${mm} UTC`,
+    title: `${dayNum} ${monthShort}`,
+    subtitle: `${weekday.slice(0, 3)} · ${hh}:${mm} UTC`,
+    isHourly: false,
   };
 }
