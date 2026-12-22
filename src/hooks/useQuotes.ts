@@ -13,24 +13,40 @@ export function useQuotes() {
   });
 }
 
-interface CandlesResponse {
+export interface CandlesResponse {
   asset: string;
   interval: CandleInterval;
   source: string;
   latencyMs: number;
   candles: Candle[];
+  hasMore: boolean;
+}
+
+export async function fetchCandlesPage(params: {
+  asset: string;
+  interval: CandleInterval;
+  to?: number;
+  limit?: number;
+}): Promise<CandlesResponse> {
+  const qs = new URLSearchParams({
+    asset: params.asset,
+    interval: params.interval,
+  });
+  if (params.to !== undefined) {
+    qs.set('to', String(Math.floor(params.to)));
+  }
+  if (params.limit !== undefined) {
+    qs.set('limit', String(params.limit));
+  }
+  const res = await fetch(`/api/candles?${qs.toString()}`);
+  if (!res.ok) throw new Error('Failed to fetch candles');
+  return res.json();
 }
 
 export function useCandles(asset: string, interval: CandleInterval) {
   return useQuery<CandlesResponse>({
     queryKey: ['candles', asset, interval],
-    queryFn: async () => {
-      const res = await fetch(
-        `/api/candles?asset=${encodeURIComponent(asset)}&interval=${encodeURIComponent(interval)}`
-      );
-      if (!res.ok) throw new Error('Failed to fetch candles');
-      return res.json();
-    },
+    queryFn: () => fetchCandlesPage({ asset, interval }),
     refetchInterval: 20000,
     staleTime: 10000,
     enabled: Boolean(asset),

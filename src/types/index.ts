@@ -143,7 +143,7 @@ export interface EnrichedPosition {
 }
 
 // Candlestick Chart Types
-export type CandleInterval = '1m' | '5m' | '15m' | '30m' | '1h';
+export type CandleInterval = '1m' | '5m' | '15m' | '30m' | '1h' | '4h' | '1d' | '1w';
 
 export interface Candle {
   time: number; // Unix timestamp in seconds

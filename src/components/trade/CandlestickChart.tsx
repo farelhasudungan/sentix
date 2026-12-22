@@ -12,13 +12,16 @@ import {
   type Time,
 } from 'lightweight-charts';
 import { useTheme } from '@/context/ThemeContext';
-import { useCandles } from '@/hooks/useQuotes';
+import { fetchCandlesPage, useCandles } from '@/hooks/useQuotes';
 import { PixelLoader } from '@/components/ui/PixelLoader';
 import { CountdownTimer } from '@/components/ui/CountdownTimer';
 import { fmtPrice, fmtStrike, formatExpiryTabTitle } from '@/lib/format';
-import type { CandleInterval, Option } from '@/types';
+import type { Candle, CandleInterval, Option } from '@/types';
 
-const INTERVALS: CandleInterval[] = ['1m', '5m', '15m', '30m', '1h'];
+const INTERVALS: CandleInterval[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'];
+const EMPTY_CANDLES: Candle[] = [];
+const BACKFILL_EDGE_BARS = 25;
+const BACKFILL_CHUNK_LIMIT = 500;
 
 interface CandlestickChartProps {
   asset: string;
@@ -36,6 +39,29 @@ interface ProfitBandCoords {
   isRange: boolean;
 }
 
+interface HistoryCacheEntry {
+  olderCandles: Candle[];
+  hasMore: boolean;
+  isLoadingOlder: boolean;
+}
+
+function getDefaultVisibleBars(interval: CandleInterval): number {
+  return interval === '1w' ? 150 : 110;
+}
+
+function mergeCandlesAscending(older: Candle[], live: Candle[]): Candle[] {
+  if (older.length === 0) return live;
+  if (live.length === 0) return older;
+  const byTime = new Map<number, Candle>();
+  for (const c of older) {
+    byTime.set(c.time, c);
+  }
+  for (const c of live) {
+    byTime.set(c.time, c);
+  }
+  return Array.from(byTime.values()).sort((a, b) => a.time - b.time);
+}
+
 export function CandlestickChart({
   asset,
   spotPrice,
@@ -47,14 +73,41 @@ export function CandlestickChart({
   const { theme } = useTheme();
   const { data: candlePayload, isLoading } = useCandles(asset, interval);
 
+  const seriesKey = `${asset}:${interval}`;
+
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
 
-  const [profitBand, setProfitBand] = useState<ProfitBandCoords | null>(null);
+  // Viewport & lazy-backfill coordination refs (updated via effects/handlers only)
+  const appliedSeriesKeyRef = useRef<string>('');
+  const prevFirstTimeRef = useRef<number | null>(null);
+  const prevCountRef = useRef<number>(0);
+  const loadingKeyRef = useRef<string | null>(null);
+  const lastFailedAtRef = useRef<number>(0);
+  const suppressBackfillUntilRef = useRef<number>(0);
 
-  const candles = useMemo(() => candlePayload?.candles ?? [], [candlePayload]);
+  const [profitBand, setProfitBand] = useState<ProfitBandCoords | null>(null);
+  const [historyByKey, setHistoryByKey] = useState<Record<string, HistoryCacheEntry>>({});
+  const [scrollViewState, setScrollViewState] = useState<{ key: string; scrolled: boolean }>({
+    key: '',
+    scrolled: false,
+  });
+
+  const historyEntry = historyByKey[seriesKey];
+  const activeOlderCandles = historyEntry?.olderCandles ?? EMPTY_CANDLES;
+  const isLoadingOlder = historyEntry?.isLoadingOlder ?? false;
+  const hasMoreHistory =
+    historyEntry !== undefined ? historyEntry.hasMore : (candlePayload?.hasMore ?? true);
+  const isScrolledBack = scrollViewState.key === seriesKey ? scrollViewState.scrolled : false;
+
+  const candles = useMemo(() => {
+    const live = candlePayload?.candles ?? EMPTY_CANDLES;
+    return mergeCandlesAscending(activeOlderCandles, live);
+  }, [activeOlderCandles, candlePayload]);
+
+  const oldestTime = candles.length > 0 ? candles[0].time : null;
   const latestCandlePrice = candles.length > 0 ? candles[candles.length - 1].close : 0;
   const displaySpot = spotPrice > 0 ? spotPrice : latestCandlePrice;
 
@@ -126,6 +179,107 @@ export function CandlestickChart({
     });
   }, [selectedOption]);
 
+  const loadOlderHistory = useCallback(
+    async (
+      targetKey: string,
+      targetAsset: string,
+      targetInterval: CandleInterval,
+      cursorOldestTime: number
+    ) => {
+      if (loadingKeyRef.current !== null) return;
+      if (Date.now() - lastFailedAtRef.current < 4000) return;
+
+      loadingKeyRef.current = targetKey;
+      setHistoryByKey((prev) => {
+        const existing = prev[targetKey];
+        return {
+          ...prev,
+          [targetKey]: {
+            olderCandles: existing?.olderCandles ?? EMPTY_CANDLES,
+            hasMore: existing?.hasMore ?? true,
+            isLoadingOlder: true,
+          },
+        };
+      });
+
+      try {
+        const page = await fetchCandlesPage({
+          asset: targetAsset,
+          interval: targetInterval,
+          to: cursorOldestTime - 1,
+          limit: BACKFILL_CHUNK_LIMIT,
+        });
+
+        const strictlyOlder = page.candles.filter((c) => c.time < cursorOldestTime);
+
+        setHistoryByKey((prev) => {
+          const existing = prev[targetKey];
+          const mergedOlder = mergeCandlesAscending(
+            strictlyOlder,
+            existing?.olderCandles ?? EMPTY_CANDLES
+          );
+          return {
+            ...prev,
+            [targetKey]: {
+              olderCandles: mergedOlder,
+              hasMore: strictlyOlder.length > 0 && page.hasMore,
+              isLoadingOlder: false,
+            },
+          };
+        });
+      } catch {
+        lastFailedAtRef.current = Date.now();
+        setHistoryByKey((prev) => {
+          const existing = prev[targetKey];
+          return {
+            ...prev,
+            [targetKey]: {
+              olderCandles: existing?.olderCandles ?? EMPTY_CANDLES,
+              hasMore: existing?.hasMore ?? true,
+              isLoadingOlder: false,
+            },
+          };
+        });
+      } finally {
+        if (loadingKeyRef.current === targetKey) {
+          loadingKeyRef.current = null;
+        }
+      }
+    },
+    []
+  );
+
+  // Keep latest callbacks/context in refs for chart event subscriptions
+  const computeProfitBandRef = useRef(computeProfitBand);
+  const loadOlderHistoryRef = useRef(loadOlderHistory);
+  const backfillCtxRef = useRef({
+    seriesKey,
+    asset,
+    interval,
+    oldestTime,
+    totalCount: candles.length,
+    hasMore: hasMoreHistory,
+  });
+
+  useEffect(() => {
+    computeProfitBandRef.current = computeProfitBand;
+  }, [computeProfitBand]);
+
+  useEffect(() => {
+    loadOlderHistoryRef.current = loadOlderHistory;
+  }, [loadOlderHistory]);
+
+  useEffect(() => {
+    backfillCtxRef.current = {
+      seriesKey,
+      asset,
+      interval,
+      oldestTime,
+      totalCount: candles.length,
+      hasMore: hasMoreHistory,
+    };
+  }, [seriesKey, asset, interval, oldestTime, candles.length, hasMoreHistory]);
+
   // Create chart instance once per container mount
   useEffect(() => {
     const el = containerRef.current;
@@ -162,7 +316,7 @@ export function CandlestickChart({
       },
       timeScale: {
         borderColor: isDark ? '#232428' : '#e6e6e9',
-        timeVisible: true,
+        timeVisible: interval !== '1d' && interval !== '1w',
         secondsVisible: false,
         rightOffset: 10,
       },
@@ -190,13 +344,46 @@ export function CandlestickChart({
           width: el.clientWidth,
           height: el.clientHeight,
         });
-        computeProfitBand();
+        computeProfitBandRef.current();
       });
     });
     ro.observe(el);
 
-    chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
-      requestAnimationFrame(() => computeProfitBand());
+    chart.timeScale().subscribeVisibleLogicalRangeChange((logicalRange) => {
+      requestAnimationFrame(() => computeProfitBandRef.current());
+
+      if (!logicalRange) return;
+      const ctx = backfillCtxRef.current;
+
+      if (ctx.totalCount > 0) {
+        const visibleSpan = logicalRange.to - logicalRange.from;
+        const defaultSpan = getDefaultVisibleBars(ctx.interval) + 35;
+        const scrolled =
+          logicalRange.to < ctx.totalCount - 6 ||
+          (ctx.totalCount > defaultSpan && visibleSpan > defaultSpan + 40);
+
+        setScrollViewState((prev) =>
+          prev.key === ctx.seriesKey && prev.scrolled === scrolled
+            ? prev
+            : { key: ctx.seriesKey, scrolled }
+        );
+      }
+
+      if (
+        logicalRange.from < BACKFILL_EDGE_BARS &&
+        Date.now() > suppressBackfillUntilRef.current &&
+        ctx.oldestTime !== null &&
+        ctx.hasMore &&
+        loadingKeyRef.current === null &&
+        appliedSeriesKeyRef.current === ctx.seriesKey
+      ) {
+        void loadOlderHistoryRef.current(
+          ctx.seriesKey,
+          ctx.asset,
+          ctx.interval,
+          ctx.oldestTime
+        );
+      }
     });
 
     return () => {
@@ -206,8 +393,11 @@ export function CandlestickChart({
       chartRef.current = null;
       seriesRef.current = null;
       priceLinesRef.current = [];
+      appliedSeriesKeyRef.current = '';
+      prevFirstTimeRef.current = null;
+      prevCountRef.current = 0;
     };
-    // Re-create only on mount; theme updates happen in effect below
+    // Re-create only on mount; theme & timeframe updates happen in dedicated effects below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -242,7 +432,44 @@ export function CandlestickChart({
     });
   }, [theme]);
 
-  // Update candle series data
+  // Adjust time-axis labels for daily/weekly vs intraday timeframes
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.applyOptions({
+      timeScale: {
+        timeVisible: interval !== '1d' && interval !== '1w',
+        secondsVisible: false,
+      },
+    });
+  }, [interval]);
+
+  const jumpToLatest = useCallback(() => {
+    const chart = chartRef.current;
+    const total = prevCountRef.current;
+    if (!chart || total <= 0) return;
+
+    suppressBackfillUntilRef.current = Date.now() + 350;
+    const defaultBars = getDefaultVisibleBars(interval);
+    chart.timeScale().setVisibleLogicalRange({
+      from: Math.max(0, total - defaultBars),
+      to: total + 10,
+    });
+    setScrollViewState({ key: seriesKey, scrolled: false });
+    requestAnimationFrame(() => computeProfitBandRef.current());
+  }, [interval, seriesKey]);
+
+  const handleFitAll = useCallback(() => {
+    const chart = chartRef.current;
+    if (!chart || prevCountRef.current <= 0) return;
+
+    suppressBackfillUntilRef.current = Date.now() + 450;
+    chart.timeScale().fitContent();
+    setScrollViewState({ key: seriesKey, scrolled: true });
+    requestAnimationFrame(() => computeProfitBandRef.current());
+  }, [seriesKey]);
+
+  // Sync candle data while preserving viewport during live refreshes & left-edge backfill
   useEffect(() => {
     const series = seriesRef.current;
     const chart = chartRef.current;
@@ -250,30 +477,71 @@ export function CandlestickChart({
 
     if (candles.length === 0) {
       series.setData([]);
+      appliedSeriesKeyRef.current = '';
+      prevFirstTimeRef.current = null;
+      prevCountRef.current = 0;
       return;
     }
 
-    series.setData(
-      candles.map((c) => ({
-        time: c.time as Time,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      }))
-    );
+    const formatted = candles.map((c) => ({
+      time: c.time as Time,
+      open: c.open,
+      high: c.high,
+      low: c.low,
+      close: c.close,
+    }));
 
-    chart.timeScale().fitContent();
+    const isNewSeries = appliedSeriesKeyRef.current !== seriesKey;
+    const prevFirst = prevFirstTimeRef.current;
+    const prevCount = prevCountRef.current;
+    const prevRange = isNewSeries ? null : chart.timeScale().getVisibleLogicalRange();
+
+    series.setData(formatted);
+
+    if (isNewSeries) {
+      const defaultBars = getDefaultVisibleBars(interval);
+      const total = formatted.length;
+      suppressBackfillUntilRef.current = Date.now() + 300;
+      chart.timeScale().setVisibleLogicalRange({
+        from: Math.max(0, total - defaultBars),
+        to: total + 10,
+      });
+    } else if (prevFirst !== null && candles[0].time < prevFirst && prevRange) {
+      // Historical backfill prepended candles on the left — shift logical window so viewport never jumps
+      const prependedCount = candles.findIndex((c) => c.time === prevFirst);
+      if (prependedCount > 0) {
+        chart.timeScale().setVisibleLogicalRange({
+          from: prevRange.from + prependedCount,
+          to: prevRange.to + prependedCount,
+        });
+      }
+    } else if (prevRange) {
+      // Live 20s poll update — keep exact user zoom/pan, only advancing right edge if following live
+      const addedRight = formatted.length - prevCount;
+      const wasFollowingLive = prevRange.to >= prevCount - 3;
+      if (wasFollowingLive && addedRight > 0) {
+        chart.timeScale().setVisibleLogicalRange({
+          from: prevRange.from + addedRight,
+          to: prevRange.to + addedRight,
+        });
+      } else {
+        chart.timeScale().setVisibleLogicalRange(prevRange);
+      }
+    }
+
+    appliedSeriesKeyRef.current = seriesKey;
+    prevFirstTimeRef.current = candles[0].time;
+    prevCountRef.current = formatted.length;
+
     // Recompute profit band on next animation frame after price scale settles
-    requestAnimationFrame(() => computeProfitBand());
-  }, [candles, computeProfitBand]);
+    requestAnimationFrame(() => computeProfitBandRef.current());
+  }, [candles, interval, seriesKey]);
 
   // Draw dynamic Strike & Spot price lines whenever selectedOption or spotPrice changes
   useEffect(() => {
     const series = seriesRef.current;
     if (!series) return;
 
-    // Clear previous price lines
     for (const line of priceLinesRef.current) {
       try {
         series.removePriceLine(line);
@@ -300,7 +568,6 @@ export function CandlestickChart({
           })
         );
       } else {
-        // Draw lower and upper zone boundaries
         priceLinesRef.current.push(
           series.createPriceLine({
             price: sortedStrikes[0],
@@ -323,7 +590,10 @@ export function CandlestickChart({
         );
       }
 
-      if (selectedOption.breakEven > 0 && Math.abs(selectedOption.breakEven - sortedStrikes[0]) > 1e-6) {
+      if (
+        selectedOption.breakEven > 0 &&
+        Math.abs(selectedOption.breakEven - sortedStrikes[0]) > 1e-6
+      ) {
         priceLinesRef.current.push(
           series.createPriceLine({
             price: selectedOption.breakEven,
@@ -348,10 +618,20 @@ export function CandlestickChart({
       );
     }
 
-    requestAnimationFrame(() => computeProfitBand());
-  }, [selectedOption, displaySpot, theme, computeProfitBand]);
+    requestAnimationFrame(() => computeProfitBandRef.current());
+  }, [selectedOption, displaySpot, theme]);
 
   const expiryMeta = expiryTimestamp ? formatExpiryTabTitle(expiryTimestamp) : null;
+
+  const earliestLabel = useMemo(() => {
+    if (oldestTime === null) return null;
+    const d = new Date(oldestTime * 1000);
+    return d.toLocaleDateString('en-US', {
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  }, [oldestTime]);
 
   return (
     <div className="isolate z-0 flex flex-col flex-1 min-h-[260px] lg:min-h-0 bg-[var(--surface)] relative overflow-hidden">
@@ -370,9 +650,9 @@ export function CandlestickChart({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {expiryMeta && expiryTimestamp && (
-            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-[6px] border border-[var(--warning-border)] bg-[var(--warning-soft)]">
+            <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-[6px] border border-[var(--warning-border)] bg-[var(--warning-soft)]">
               <span className="sx-mono text-[10.5px] font-medium text-[var(--warning-ink)]">
                 Closes {expiryMeta.title.toLowerCase()} {expiryMeta.subtitle.split('·')[1]?.trim()}
               </span>
@@ -386,18 +666,40 @@ export function CandlestickChart({
           )}
 
           {/* Timeframe Switcher */}
-          <div className="sx-segmented">
-            {INTERVALS.map((tf) => (
-              <button
-                key={tf}
-                type="button"
-                data-active={interval === tf}
-                onClick={() => onIntervalChange(tf)}
-                className="sx-segmented-item sx-mono text-[11px] px-2 py-0.5"
-              >
-                {tf}
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5">
+            <div className="sx-segmented">
+              {INTERVALS.map((tf) => (
+                <button
+                  key={tf}
+                  type="button"
+                  data-active={interval === tf}
+                  onClick={() => {
+                    if (tf === interval && isScrolledBack) {
+                      jumpToLatest();
+                    } else {
+                      onIntervalChange(tf);
+                    }
+                  }}
+                  className="sx-segmented-item sx-mono text-[11px] px-1.5 sm:px-2 py-0.5"
+                >
+                  {tf}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleFitAll}
+              disabled={candles.length === 0}
+              title={
+                earliestLabel
+                  ? `Fit all loaded history since ${earliestLabel} (scroll left to load more, or use 1w for full listing history)`
+                  : 'Fit loaded history'
+              }
+              className="h-[26px] px-2 rounded-[6px] border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)] text-[var(--ink-2)] sx-mono text-[10.5px] font-medium transition-colors cursor-pointer disabled:opacity-40"
+            >
+              All
+            </button>
           </div>
         </div>
       </div>
@@ -423,12 +725,33 @@ export function CandlestickChart({
           </div>
         )}
 
-        {/* Dashed Vertical Expiry Marker near right edge */}
-        {expiryTimestamp && (
+        {/* Dashed Vertical Expiry Marker near right edge (visible when viewing live window) */}
+        {expiryTimestamp && !isScrolledBack && (
           <div
             className="pointer-events-none absolute top-0 bottom-7 right-[82px] z-10 border-l border-dashed border-[var(--warning)]/60"
             aria-hidden="true"
           />
+        )}
+
+        {/* Lazy Historical Backfill Indicator */}
+        {isLoadingOlder && (
+          <div className="pointer-events-none absolute bottom-9 left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[var(--surface)]/92 border border-[var(--line)] shadow-sm">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+            <span className="sx-mono text-[10px] text-[var(--ink-2)]">
+              Loading earlier history…
+            </span>
+          </div>
+        )}
+
+        {/* Return-to-Live Jump Button when panned/zoomed into history */}
+        {isScrolledBack && candles.length > 0 && (
+          <button
+            type="button"
+            onClick={jumpToLatest}
+            className="absolute bottom-9 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[var(--surface)]/95 border border-[var(--accent)]/40 hover:border-[var(--accent)] text-[var(--accent)] sx-mono text-[10.5px] font-medium shadow-sm transition-colors cursor-pointer"
+          >
+            Latest →
+          </button>
         )}
 
         {/* lightweight-charts Mount */}
