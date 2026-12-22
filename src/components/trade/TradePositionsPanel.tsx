@@ -30,10 +30,10 @@ export function TradePositionsPanel({
   const rows = tab === 'positions' ? openPositions : historyPositions;
 
   return (
-    <div className="flex flex-col h-[230px] lg:h-[210px] border-t border-[var(--line)] bg-[var(--surface)] shrink-0">
+    <div className="flex flex-col min-h-[190px] lg:min-h-0 lg:h-full border-t border-[var(--line)] bg-[var(--surface)] shrink-0">
       {/* Header Tabs */}
-      <div className="flex items-center justify-between px-4 h-10 border-b border-[var(--line)] shrink-0">
-        <div className="flex items-center gap-5 h-full">
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-4 h-10 border-b border-[var(--line)] shrink-0">
+        <div className="flex items-center gap-3.5 sm:gap-5 h-full">
           <button
             type="button"
             onClick={() => setTab('positions')}
@@ -71,12 +71,13 @@ export function TradePositionsPanel({
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
           <Link
             href="/positions"
             className="text-[11.5px] text-[var(--ink-3)] hover:text-[var(--ink)] inline-flex items-center gap-0.5 transition-colors"
           >
-            <span>All positions</span>
+            <span className="hidden sm:inline">All positions</span>
+            <span className="sm:hidden">All</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </Link>
           <Link
@@ -92,7 +93,7 @@ export function TradePositionsPanel({
       {/* Content */}
       <div className="flex-1 overflow-auto">
         {!isConnected ? (
-          <div className="h-full flex flex-col items-center justify-center px-4 text-center">
+          <div className="h-full min-h-[140px] flex flex-col items-center justify-center px-4 py-6 text-center">
             <p className="text-[12.5px] text-[var(--ink-2)] mb-2">
               Connect a wallet to view your {tab === 'positions' ? 'open positions' : 'trade history'}.
             </p>
@@ -106,22 +107,99 @@ export function TradePositionsPanel({
             </button>
           </div>
         ) : isLoading ? (
-          <div className="h-full flex items-center justify-center">
+          <div className="h-full min-h-[140px] flex items-center justify-center">
             <PixelLoader size="sm" label="Syncing positions" />
           </div>
         ) : rows.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center px-4 text-center">
+          <div className="h-full min-h-[140px] flex flex-col items-center justify-center px-4 py-6 text-center">
             <span className="sx-eyebrow mb-1">
               {tab === 'positions' ? 'No Open Positions' : 'No Settled History'}
             </span>
-            <p className="text-[12px] text-[var(--ink-3)]">
+            <p className="text-[12px] text-[var(--ink-3)] max-w-xs">
               {tab === 'positions'
-                ? 'Select an expiry and strategy on the right to open your first Base option.'
+                ? 'Select an expiry and strategy above to open your first Base option.'
                 : 'Completed and settled options will appear here with realized PnL.'}
             </p>
           </div>
         ) : (
-          <table className="w-full text-left text-[12px] min-w-[560px]">
+          <>
+            {/* Mobile Compact Card List */}
+            <div className="md:hidden divide-y divide-[var(--line)]">
+              {rows.slice(0, 10).map((pos) => {
+                const pnlVal = tab === 'positions' ? pos.estimatedPnl : pos.pnl;
+                const pnlPct = tab === 'positions' ? pos.estimatedPnlPercent : pos.pnlPercent;
+                const isProfit = pnlVal >= 0;
+                const strikeLabel =
+                  pos.strikes.length > 1
+                    ? `$${fmtStrike(pos.strikes[0])} → $${fmtStrike(pos.strikes[pos.strikes.length - 1])}`
+                    : `$${fmtStrike(pos.strike)}`;
+
+                return (
+                  <div
+                    key={pos.id}
+                    onClick={() => onSelectAsset?.(pos.asset)}
+                    className="px-3.5 py-3 flex items-center justify-between gap-3 active:bg-[var(--surface-2)] cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[13px] font-semibold text-[var(--ink)]">
+                          {pos.asset}
+                        </span>
+                        <span
+                          className={`sx-mono text-[10px] px-1.5 py-0.5 rounded-[4px] font-medium ${
+                            pos.type === 'CALL'
+                              ? 'bg-[var(--positive-soft)] text-[var(--positive-ink)]'
+                              : 'bg-[var(--negative-soft)] text-[var(--negative-ink)]'
+                          }`}
+                        >
+                          {pos.type}
+                        </span>
+                        <span className="sx-mono text-[10px] text-[var(--ink-3)]">
+                          {pos.structure}
+                        </span>
+                      </div>
+                      <div className="sx-mono text-[11px] text-[var(--ink-2)] mt-0.5 truncate">
+                        {strikeLabel} · {fmtUsd(pos.premium)}
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div
+                        className={`sx-mono text-[12.5px] font-semibold ${
+                          isProfit ? 'text-[var(--positive-ink)]' : 'text-[var(--negative-ink)]'
+                        }`}
+                      >
+                        {fmtSignedUsd(pnlVal)}{' '}
+                        <span className="text-[10px] font-normal text-[var(--ink-3)]">
+                          ({fmtPercent(pnlPct)})
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-end gap-1.5">
+                        {tab === 'positions' && pos.status === 'ACTIVE' && (
+                          <CountdownTimer expiryTimestamp={pos.expiryTimestamp} compact />
+                        )}
+                        <span
+                          className={`sx-mono text-[9.5px] px-1.5 py-0.5 rounded-[4px] font-medium ${
+                            pos.moneyness === 'ITM' || pos.status === 'WON'
+                              ? 'bg-[var(--positive-soft)] text-[var(--positive-ink)]'
+                              : pos.status === 'LOST'
+                                ? 'bg-[var(--negative-soft)] text-[var(--negative-ink)]'
+                                : pos.moneyness === 'NEAR'
+                                  ? 'bg-[var(--warning-soft)] text-[var(--warning-ink)]'
+                                  : 'bg-[var(--surface-2)] text-[var(--ink-3)]'
+                          }`}
+                        >
+                          {tab === 'positions' ? pos.moneyness : pos.status}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <table className="hidden md:table w-full text-left text-[12px] min-w-[560px]">
             <thead className="sticky top-0 bg-[var(--surface)] border-b border-[var(--line)] z-10">
               <tr className="sx-eyebrow text-[9.5px]">
                 <th className="px-4 py-2 font-medium">Contract</th>
@@ -239,6 +317,7 @@ export function TradePositionsPanel({
               })}
             </tbody>
           </table>
+          </>
         )}
       </div>
     </div>

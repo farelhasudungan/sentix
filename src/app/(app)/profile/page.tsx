@@ -154,16 +154,16 @@ export default function ProfilePage() {
 
   if (!isConnected || !address) {
     return (
-      <main className="max-w-5xl w-full mx-auto px-4 lg:px-6 py-12">
-        <div className="sx-card p-10 text-center sx-cross-grid">
+      <main className="max-w-5xl w-full mx-auto px-3.5 sm:px-4 lg:px-6 py-8 sm:py-12">
+        <div className="sx-card p-6 sm:p-10 text-center sx-cross-grid">
           <span className="sx-eyebrow inline-flex items-center gap-1.5 mb-2">
             <span className="w-1.5 h-1.5 rounded-[1px] bg-[var(--accent)]" />
             Trader Profile &amp; Preferences
           </span>
-          <h1 className="sx-display text-[32px] font-semibold text-[var(--ink)] mb-2">
+          <h1 className="sx-display text-[26px] sm:text-[32px] font-semibold text-[var(--ink)] mb-2">
             Connect your wallet
           </h1>
-          <p className="text-[14px] text-[var(--ink-2)] max-w-md mx-auto mb-6">
+          <p className="text-[13.5px] sm:text-[14px] text-[var(--ink-2)] max-w-md mx-auto mb-6">
             Manage your wallet balances, trader alias, default execution preferences, and appearance theme.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -190,15 +190,15 @@ export default function ProfilePage() {
     : 'New account';
 
   return (
-    <main className="max-w-5xl w-full mx-auto px-4 lg:px-6 py-7 space-y-6">
+    <main className="max-w-5xl w-full mx-auto px-3.5 sm:px-4 lg:px-6 py-5 sm:py-7 space-y-5 sm:space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
           <span className="sx-eyebrow inline-flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-[1px] bg-[var(--accent)]" />
             Identity &amp; Execution Preferences
           </span>
-          <h1 className="sx-display text-[28px] sm:text-[34px] font-semibold text-[var(--ink)] mt-1">
+          <h1 className="sx-display text-[26px] sm:text-[34px] font-semibold text-[var(--ink)] mt-1">
             Profile
           </h1>
         </div>
@@ -216,28 +216,28 @@ export default function ProfilePage() {
       {/* Wallet & Verified Stats Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Wallet Overview */}
-        <section className="sx-card p-5 lg:col-span-2 flex flex-col justify-between gap-5">
+        <section className="sx-card p-4 sm:p-5 lg:col-span-2 flex flex-col justify-between gap-4 sm:gap-5">
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between gap-2 mb-3.5 sm:mb-4">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
                 <h2 className="sx-eyebrow text-[10.5px]">Connected Wallet</h2>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-[var(--positive-border)] bg-[var(--positive-soft)] sx-mono text-[10px] font-medium text-[var(--positive-ink)]">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-[var(--positive-border)] bg-[var(--positive-soft)] sx-mono text-[10px] font-medium text-[var(--positive-ink)] shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--positive)]" />
                 Base Mainnet
               </span>
             </div>
 
-            <div className="flex items-center gap-3 p-3 rounded-[8px] border border-[var(--line)] bg-[var(--surface-2)]/60">
-              <div className="w-10 h-10 rounded-[7px] bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-text)] sx-mono font-semibold text-[13px] flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-[8px] border border-[var(--line)] bg-[var(--surface-2)]/60">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[7px] bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-text)] sx-mono font-semibold text-[12.5px] sm:text-[13px] flex items-center justify-center shrink-0">
                 {address.slice(2, 4).toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-[14px] font-semibold text-[var(--ink)] truncate">
+                <div className="text-[13.5px] sm:text-[14px] font-semibold text-[var(--ink)] truncate">
                   {alias || `${address.slice(0, 6)}...${address.slice(-4)}`}
                 </div>
-                <code className="sx-mono text-[11px] text-[var(--ink-3)] break-all block">
+                <code className="sx-mono text-[11px] text-[var(--ink-3)] truncate sm:whitespace-normal sm:break-all block">
                   {address}
                 </code>
               </div>
@@ -268,24 +268,24 @@ export default function ProfilePage() {
           </div>
 
           {/* Balances */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-[8px] border border-[var(--line)] bg-[var(--bg)] px-4 py-3">
-              <div className="sx-eyebrow text-[9.5px]">USDC Balance (Collateral)</div>
-              <div className="sx-mono text-[20px] font-semibold text-[var(--ink)] mt-1">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="rounded-[8px] border border-[var(--line)] bg-[var(--bg)] px-3 sm:px-4 py-2.5 sm:py-3">
+              <div className="sx-eyebrow text-[9px] sm:text-[9.5px]">USDC (Collateral)</div>
+              <div className="sx-mono text-[17px] sm:text-[20px] font-semibold text-[var(--ink)] mt-1 truncate">
                 ${usdcFormatted}
               </div>
             </div>
-            <div className="rounded-[8px] border border-[var(--line)] bg-[var(--bg)] px-4 py-3">
-              <div className="sx-eyebrow text-[9.5px]">ETH Balance (Base Gas)</div>
-              <div className="sx-mono text-[20px] font-semibold text-[var(--ink)] mt-1">
-                {ethFormatted} <span className="text-[12px] text-[var(--ink-3)]">ETH</span>
+            <div className="rounded-[8px] border border-[var(--line)] bg-[var(--bg)] px-3 sm:px-4 py-2.5 sm:py-3">
+              <div className="sx-eyebrow text-[9px] sm:text-[9.5px]">ETH (Base Gas)</div>
+              <div className="sx-mono text-[17px] sm:text-[20px] font-semibold text-[var(--ink)] mt-1 truncate">
+                {ethFormatted} <span className="text-[11px] sm:text-[12px] text-[var(--ink-3)]">ETH</span>
               </div>
             </div>
           </div>
         </section>
 
         {/* Verified On-Chain Summary */}
-        <section className="sx-card p-5 space-y-3">
+        <section className="sx-card p-4 sm:p-5 space-y-3">
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
             <h2 className="sx-eyebrow text-[10.5px]">On-Chain Summary</h2>
@@ -337,7 +337,7 @@ export default function ProfilePage() {
       {/* Alias & Trading Preferences */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Display Alias */}
-        <section className="sx-card p-5 space-y-4">
+        <section className="sx-card p-4 sm:p-5 space-y-4">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
             <h2 className="sx-eyebrow text-[10.5px]">Display Alias</h2>
@@ -354,7 +354,7 @@ export default function ProfilePage() {
                 value={inputAlias}
                 onChange={(e) => setDraftAlias(e.target.value.slice(0, 20))}
                 placeholder="e.g. desk_alpha"
-                className="w-full px-3.5 py-2.5 pr-10 rounded-[7px] border border-[var(--line-strong)] bg-[var(--bg)] text-[13.5px] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+                className="w-full px-3.5 py-2.5 pr-10 rounded-[7px] border border-[var(--line-strong)] bg-[var(--bg)] text-[16px] sm:text-[13.5px] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[var(--accent)] transition-colors"
               />
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
                 {isChecking ? (
@@ -367,7 +367,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between mt-1.5 text-[11.5px]">
+            <div className="flex flex-wrap items-center justify-between gap-1 mt-1.5 text-[11.5px]">
               <span className="text-[var(--ink-3)]">3–20 chars · A–Z, 0–9, underscore</span>
               {availabilityMessage && (
                 <span
@@ -422,7 +422,7 @@ export default function ProfilePage() {
         </section>
 
         {/* Terminal Preferences */}
-        <section className="sx-card p-5 space-y-4">
+        <section className="sx-card p-4 sm:p-5 space-y-4">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
             <h2 className="sx-eyebrow text-[10.5px]">Terminal Preferences</h2>
@@ -430,32 +430,34 @@ export default function ProfilePage() {
 
           <div className="space-y-4">
             {/* Theme */}
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4">
               <div>
                 <div className="text-[13px] font-medium text-[var(--ink)]">Appearance</div>
                 <div className="text-[11.5px] text-[var(--ink-3)]">
                   Light off-white canvas or Dark carbon mode
                 </div>
               </div>
-              <ThemeToggle variant="segmented" />
+              <div className="self-start sm:self-auto">
+                <ThemeToggle variant="segmented" />
+              </div>
             </div>
 
             {/* Default Trade Size */}
-            <div className="flex items-center justify-between gap-4 pt-3 border-t border-[var(--line)]">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-4 pt-3 border-t border-[var(--line)]">
               <div>
                 <div className="text-[13px] font-medium text-[var(--ink)]">Default Stake Size</div>
                 <div className="text-[11.5px] text-[var(--ink-3)]">
                   Pre-filled USDC order ticket amount
                 </div>
               </div>
-              <div className="sx-segmented">
+              <div className="sx-segmented self-start sm:self-auto">
                 {DEFAULT_SIZE_OPTIONS.map((sz) => (
                   <button
                     key={sz}
                     type="button"
                     data-active={defaultAmount === sz}
                     onClick={() => setDefaultAmount(sz)}
-                    className="sx-segmented-item sx-mono text-[11px] px-2"
+                    className="sx-segmented-item sx-mono text-[11px] px-2.5 sm:px-2"
                   >
                     ${sz}
                   </button>
@@ -500,13 +502,13 @@ export default function ProfilePage() {
 
       {/* Notification / Activity History */}
       <section className="sx-card overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)]">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
             <h2 className="sx-eyebrow text-[10.5px]">Execution Activity Log</h2>
           </div>
           {notifications.length > 0 && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={markAllAsRead}
@@ -538,7 +540,7 @@ export default function ProfilePage() {
             {notifications.slice(0, 15).map((n) => (
               <div
                 key={n.id}
-                className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-[var(--surface-2)]/50"
+                className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 hover:bg-[var(--surface-2)]/50"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
                   {n.type === 'trade_error' ? (

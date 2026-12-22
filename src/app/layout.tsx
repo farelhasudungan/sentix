@@ -1,7 +1,14 @@
+import type { Viewport } from 'next';
 import { Geist, Geist_Mono, Inter } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { Providers } from '@/context/Providers';
 import '@/styles/globals.css';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 const geistSans = Geist({
   subsets: ['latin'],

@@ -44,7 +44,7 @@ export function ExpiryTabs({
             key={exp.timestamp}
             type="button"
             onClick={() => onSelectExpiry(exp.timestamp)}
-            className={`text-left px-3 py-2 rounded-[8px] border transition-all cursor-pointer ${
+            className={`text-left px-2 sm:px-3 py-2 rounded-[8px] border transition-all cursor-pointer min-w-0 ${
               active
                 ? 'bg-[var(--surface)] border-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
                 : 'bg-[var(--surface-2)]/60 border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)]'
@@ -52,7 +52,7 @@ export function ExpiryTabs({
           >
             <div className="flex items-center justify-between gap-1">
               <span
-                className={`text-[12.5px] font-semibold truncate ${
+                className={`text-[12px] sm:text-[12.5px] font-semibold truncate ${
                   active ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]'
                 }`}
               >
@@ -61,7 +61,8 @@ export function ExpiryTabs({
               {active && <span className="w-1.5 h-1.5 rounded-[1px] bg-[var(--accent)] shrink-0" />}
             </div>
             <div className="sx-mono text-[10px] text-[var(--ink-3)] truncate mt-0.5">
-              {subtitle}
+              <span className="sm:hidden">{subtitle.split('·')[0]?.trim()}</span>
+              <span className="hidden sm:inline">{subtitle}</span>
             </div>
             <div className="mt-1">
               <CountdownTimer

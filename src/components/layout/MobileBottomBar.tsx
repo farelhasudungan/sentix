@@ -18,9 +18,9 @@ export function MobileBottomBar() {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 z-50 h-14 sx-chrome border-t border-b-0 border-[var(--chrome-line)] px-2"
+      className="md:hidden fixed bottom-0 inset-x-0 z-50 sx-chrome border-t border-b-0 border-[var(--chrome-line)] px-2 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]"
     >
-      <div className="h-full grid grid-cols-4 items-center">
+      <div className="min-h-[50px] grid grid-cols-4 items-center gap-1">
         {ITEMS.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
@@ -28,12 +28,15 @@ export function MobileBottomBar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center gap-1 py-1 rounded-[6px] transition-colors ${
-                active ? 'text-[var(--accent-text)]' : 'text-[var(--ink-3)] hover:text-[var(--ink)]'
+              aria-current={active ? 'page' : undefined}
+              className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 py-1.5 rounded-[8px] transition-colors ${
+                active
+                  ? 'text-[var(--accent-text)] bg-[var(--accent-soft)]/55'
+                  : 'text-[var(--ink-3)] hover:text-[var(--ink)]'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span className="text-[10px] font-medium leading-none">{item.label}</span>
+              <Icon className="w-[18px] h-[18px]" />
+              <span className="text-[10.5px] font-medium leading-none">{item.label}</span>
             </Link>
           );
         })}

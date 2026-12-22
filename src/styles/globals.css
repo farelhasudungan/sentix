@@ -132,6 +132,8 @@ html {
   background-color: var(--bg);
   color: var(--ink);
   color-scheme: light;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html[data-theme="dark"] {
@@ -145,6 +147,17 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   letter-spacing: -0.006em;
+  overflow-x: clip;
+}
+
+/* Hide scrollbars cleanly on touch horizontal strips */
+.sx-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.sx-no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Display typography */

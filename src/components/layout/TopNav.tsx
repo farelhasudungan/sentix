@@ -78,18 +78,18 @@ export function TopNav() {
 
   return (
     <header className="sticky top-0 z-50 h-14 w-full sx-chrome">
-      <div className="h-full w-full px-4 sm:px-6 lg:px-8 grid grid-cols-2 md:grid-cols-[1fr_auto_1fr] items-center gap-4">
+      <div className="h-full w-full px-3 sm:px-6 lg:px-8 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] gap-2 sm:gap-4">
         {/* Left Edge: Brand Logo */}
-        <div className="justify-self-start flex items-center">
-          <Link href="/" className="flex items-center gap-2.5 group">
+        <div className="md:justify-self-start flex items-center shrink-0">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group">
             <Image
               src="/Sentix.svg"
               alt="Sentix"
               width={26}
               height={26}
-              className="rounded-[6px] border border-[var(--line)]"
+              className="rounded-[6px] border border-[var(--line)] shrink-0"
             />
-            <span className="sx-display text-[17px] font-semibold text-[var(--ink)] tracking-tight">
+            <span className="sx-display text-[16px] sm:text-[17px] font-semibold text-[var(--ink)] tracking-tight">
               Sentix
             </span>
           </Link>
@@ -120,7 +120,7 @@ export function TopNav() {
         </nav>
 
         {/* Right Edge: USDC Balance, Theme Toggle, Notifications, Wallet */}
-        <div className="justify-self-end flex items-center gap-2">
+        <div className="md:justify-self-end flex items-center gap-1.5 sm:gap-2 shrink-0">
           {isConnected && address && (
             <Link
               href="/portfolio"
@@ -155,7 +155,7 @@ export function TopNav() {
 
             {showNotifs && (
               <div
-                className="absolute right-0 top-10 w-80 max-h-96 bg-[var(--surface)] border border-[var(--line-strong)] rounded-[10px] overflow-hidden z-50"
+                className="fixed sm:absolute inset-x-3 sm:inset-x-auto sm:right-0 top-[60px] sm:top-10 sm:w-80 max-h-[70dvh] sm:max-h-96 bg-[var(--surface)] border border-[var(--line-strong)] rounded-[10px] overflow-hidden z-50"
                 style={{ boxShadow: 'var(--modal-shadow)' }}
               >
                 <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--line)]">
@@ -252,7 +252,7 @@ export function TopNav() {
                   {address.slice(2, 4).toUpperCase()}
                 </span>
                 <span
-                  className={`text-[12.5px] font-medium text-[var(--ink)] max-w-[110px] truncate ${
+                  className={`text-[12px] sm:text-[12.5px] font-medium text-[var(--ink)] max-w-[78px] sm:max-w-[110px] truncate ${
                     isCustomAlias ? '' : 'sx-mono'
                   }`}
                 >
@@ -262,7 +262,7 @@ export function TopNav() {
 
               {showWalletMenu && (
                 <div
-                  className="absolute right-0 top-10 w-56 bg-[var(--surface)] border border-[var(--line-strong)] rounded-[10px] p-1.5 z-50"
+                  className="absolute right-0 top-10 w-56 max-w-[calc(100vw-24px)] bg-[var(--surface)] border border-[var(--line-strong)] rounded-[10px] p-1.5 z-50"
                   style={{ boxShadow: 'var(--modal-shadow)' }}
                 >
                   <div className="px-2.5 py-2 border-b border-[var(--line)] mb-1">
@@ -297,10 +297,11 @@ export function TopNav() {
             <button
               type="button"
               onClick={openWalletModal}
-              className="sx-btn-primary h-8 px-3.5 cursor-pointer"
+              className="sx-btn-primary h-8 px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] cursor-pointer whitespace-nowrap"
             >
-              <Wallet className="w-3.5 h-3.5" />
-              <span>Connect wallet</span>
+              <Wallet className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">Connect</span>
+              <span className="hidden sm:inline">Connect wallet</span>
             </button>
           )}
         </div>

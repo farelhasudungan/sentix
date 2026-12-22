@@ -128,18 +128,18 @@ export function InteractiveChainPreview({
         }}
       >
         {/* Console Window Chrome */}
-        <div className="h-11 px-4 border-b border-[var(--line)] bg-[var(--surface-2)]/65 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)]" />
-            <span className="w-2.5 h-2.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)]" />
-            <span className="w-2.5 h-2.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)]" />
-            <span className="ml-2 sx-mono text-[11px] text-[var(--ink-3)]">
-              Interactive Options Chain Preview · Base Mainnet
+        <div className="min-h-[44px] py-2 px-3 sm:px-4 border-b border-[var(--line)] bg-[var(--surface-2)]/65 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="hidden sm:inline-block w-2.5 h-2.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] shrink-0" />
+            <span className="hidden sm:inline-block w-2.5 h-2.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] shrink-0" />
+            <span className="hidden sm:inline-block w-2.5 h-2.5 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] shrink-0" />
+            <span className="sm:ml-2 sx-mono text-[10.5px] sm:text-[11px] text-[var(--ink-3)] truncate">
+              Options Chain Preview · Base Mainnet
             </span>
           </div>
 
           {/* Live Asset Switcher inside Console */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 overflow-x-auto sx-no-scrollbar max-w-full">
             {SUPPORTED_ASSETS.map((a) => (
               <button
                 key={a}
@@ -148,7 +148,7 @@ export function InteractiveChainPreview({
                   setAsset(a);
                   setSelectedSig(null);
                 }}
-                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
                   asset === a
                     ? 'bg-[var(--surface)] border border-[var(--accent)] text-[var(--ink)]'
                     : 'text-[var(--ink-3)] hover:text-[var(--ink)]'
@@ -166,8 +166,8 @@ export function InteractiveChainPreview({
         {/* 2-Column Interactive Chain + Live Payoff */}
         <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_1fr] divide-y lg:divide-y-0 lg:divide-x divide-[var(--line)] bg-[var(--surface)]">
           {/* Left: Clickable Options Chain Strike Ladder */}
-          <div className="p-5 sm:p-6">
-            <div className="flex items-center justify-between mb-3">
+          <div className="p-3.5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <span className="sx-eyebrow">Click Any Contract Cell</span>
                 <div className="text-[15px] font-semibold text-[var(--ink)] mt-0.5">
@@ -186,7 +186,7 @@ export function InteractiveChainPreview({
               </div>
             ) : (
               <div>
-                <div className="grid grid-cols-[1fr_84px_1fr] items-center gap-2 px-1 pb-1.5 sx-eyebrow text-[9.5px]">
+                <div className="grid grid-cols-[1fr_72px_1fr] sm:grid-cols-[1fr_84px_1fr] items-center gap-1.5 sm:gap-2 px-0.5 sm:px-1 pb-1.5 sx-eyebrow text-[9.5px]">
                   <span className="text-[var(--positive-ink)]">Calls ▲</span>
                   <span className="text-center">Strike</span>
                   <span className="text-right text-[var(--negative-ink)]">▼ Puts</span>
@@ -212,57 +212,57 @@ export function InteractiveChainPreview({
                   return (
                     <div
                       key={`${r.strike}-${i}`}
-                      className="grid grid-cols-[1fr_84px_1fr] items-center gap-2 py-1"
+                      className="grid grid-cols-[1fr_72px_1fr] sm:grid-cols-[1fr_84px_1fr] items-center gap-1.5 sm:gap-2 py-1"
                     >
-                      <div>
+                      <div className="min-w-0">
                         {r.call ? (
                           <button
                             type="button"
                             onClick={() => setSelectedSig(r.call!.raw.signature)}
-                            className={`w-full px-2.5 py-1.5 rounded-[5px] border flex items-center justify-between transition-all cursor-pointer ${
+                            className={`w-full px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-[5px] border flex items-center justify-between gap-1 transition-all cursor-pointer ${
                               callSel
                                 ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold'
                                 : 'bg-[var(--positive-soft)] border-[var(--positive-border)] text-[var(--positive-ink)] hover:brightness-95'
                             }`}
                           >
-                            <span className="sx-mono text-[11px]">
+                            <span className="sx-mono text-[11px] truncate">
                               {fmtUsdcPrecise(r.call.pricePerContract)}
                             </span>
-                            <span className="sx-mono text-[10px] opacity-80">
+                            <span className="sx-mono text-[10px] opacity-80 shrink-0">
                               {Math.round(r.call.leverage)}×
                             </span>
                           </button>
                         ) : (
-                          <div className="h-7 flex items-center justify-center sx-mono text-[11px] text-[var(--ink-3)]/40">
+                          <div className="h-8 sm:h-7 flex items-center justify-center sx-mono text-[11px] text-[var(--ink-3)]/40">
                             —
                           </div>
                         )}
                       </div>
 
-                      <div className="text-center sx-mono text-[11.5px] font-semibold text-[var(--ink)]">
+                      <div className="text-center sx-mono text-[11px] sm:text-[11.5px] font-semibold text-[var(--ink)]">
                         ${fmtStrike(r.strike)}
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         {r.put ? (
                           <button
                             type="button"
                             onClick={() => setSelectedSig(r.put!.raw.signature)}
-                            className={`w-full px-2.5 py-1.5 rounded-[5px] border flex items-center justify-between transition-all cursor-pointer ${
+                            className={`w-full px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-[5px] border flex items-center justify-between gap-1 transition-all cursor-pointer ${
                               putSel
                                 ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold'
                                 : 'bg-[var(--negative-soft)] border-[var(--negative-border)] text-[var(--negative-ink)] hover:brightness-95'
                             }`}
                           >
-                            <span className="sx-mono text-[11px]">
+                            <span className="sx-mono text-[11px] truncate">
                               {fmtUsdcPrecise(r.put.pricePerContract)}
                             </span>
-                            <span className="sx-mono text-[10px] opacity-80">
+                            <span className="sx-mono text-[10px] opacity-80 shrink-0">
                               {Math.round(r.put.leverage)}×
                             </span>
                           </button>
                         ) : (
-                          <div className="h-7 flex items-center justify-center sx-mono text-[11px] text-[var(--ink-3)]/40">
+                          <div className="h-8 sm:h-7 flex items-center justify-center sx-mono text-[11px] text-[var(--ink-3)]/40">
                             —
                           </div>
                         )}
@@ -275,10 +275,10 @@ export function InteractiveChainPreview({
           </div>
 
           {/* Right: Live Reacting Payoff & Order Preview */}
-          <div className="p-5 sm:p-6 sx-cross-grid flex flex-col justify-between gap-4">
+          <div className="p-3.5 sm:p-6 sx-cross-grid flex flex-col justify-between gap-4">
             {activeOption && curve ? (
               <>
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <span className="sx-eyebrow">Selected Contract Preview ($25 Stake)</span>
                     <div className="text-[16px] font-semibold text-[var(--ink)] mt-0.5">

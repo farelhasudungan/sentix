@@ -81,25 +81,25 @@ export function ChainStrategyPicker({
     return (
       <div
         key={row.strike}
-        className="grid grid-cols-[1fr_92px_1fr] items-center gap-2 py-1 px-1 hover:bg-[var(--surface-2)]/60 rounded-[6px] transition-colors"
+        className="grid grid-cols-[1fr_76px_1fr] sm:grid-cols-[1fr_92px_1fr] items-center gap-1.5 sm:gap-2 py-1 px-0.5 sm:px-1 hover:bg-[var(--surface-2)]/60 rounded-[6px] transition-colors"
       >
         {/* Call Cell */}
-        <div>
+        <div className="min-w-0">
           {row.call ? (
             <button
               type="button"
               onClick={() => onSelectOption(row.call!)}
-              className={`w-full px-2.5 py-1.5 rounded-[5px] border text-left flex items-center justify-between transition-all cursor-pointer ${
+              className={`w-full px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-[5px] border text-left flex items-center justify-between gap-1 transition-all cursor-pointer ${
                 callSelected
                   ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold shadow-sm'
                   : 'bg-[var(--positive-soft)] border-[var(--positive-border)] text-[var(--positive-ink)] hover:brightness-95'
               }`}
             >
-              <span className="sx-mono text-[11.5px] font-medium">
+              <span className="sx-mono text-[11px] sm:text-[11.5px] font-medium truncate">
                 {fmtUsdcPrecise(row.call.pricePerContract)}
               </span>
               <span
-                className={`sx-mono text-[10px] ${
+                className={`sx-mono text-[10px] shrink-0 ${
                   callSelected ? 'text-white/85' : 'text-[var(--ink-3)]'
                 }`}
               >
@@ -109,7 +109,7 @@ export function ChainStrategyPicker({
               </span>
             </button>
           ) : (
-            <div className="h-[30px] flex items-center justify-center rounded-[5px] bg-[var(--surface-2)]/40 sx-mono text-[11px] text-[var(--ink-3)]/50">
+            <div className="h-[34px] sm:h-[30px] flex items-center justify-center rounded-[5px] bg-[var(--surface-2)]/40 sx-mono text-[11px] text-[var(--ink-3)]/50">
               —
             </div>
           )}
@@ -117,7 +117,7 @@ export function ChainStrategyPicker({
 
         {/* Center Strike + % Move */}
         <div className="text-center leading-tight">
-          <div className="sx-mono text-[12px] font-semibold text-[var(--ink)]">
+          <div className="sx-mono text-[11.5px] sm:text-[12px] font-semibold text-[var(--ink)]">
             ${fmtStrike(row.strike)}
           </div>
           <div className="sx-mono text-[9.5px] text-[var(--ink-3)]">
@@ -127,22 +127,22 @@ export function ChainStrategyPicker({
         </div>
 
         {/* Put Cell */}
-        <div>
+        <div className="min-w-0">
           {row.put ? (
             <button
               type="button"
               onClick={() => onSelectOption(row.put!)}
-              className={`w-full px-2.5 py-1.5 rounded-[5px] border text-left flex items-center justify-between transition-all cursor-pointer ${
+              className={`w-full px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-[5px] border text-left flex items-center justify-between gap-1 transition-all cursor-pointer ${
                 putSelected
                   ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold shadow-sm'
                   : 'bg-[var(--negative-soft)] border-[var(--negative-border)] text-[var(--negative-ink)] hover:brightness-95'
               }`}
             >
-              <span className="sx-mono text-[11.5px] font-medium">
+              <span className="sx-mono text-[11px] sm:text-[11.5px] font-medium truncate">
                 {fmtUsdcPrecise(row.put.pricePerContract)}
               </span>
               <span
-                className={`sx-mono text-[10px] ${
+                className={`sx-mono text-[10px] shrink-0 ${
                   putSelected ? 'text-white/85' : 'text-[var(--ink-3)]'
                 }`}
               >
@@ -152,7 +152,7 @@ export function ChainStrategyPicker({
               </span>
             </button>
           ) : (
-            <div className="h-[30px] flex items-center justify-center rounded-[5px] bg-[var(--surface-2)]/40 sx-mono text-[11px] text-[var(--ink-3)]/50">
+            <div className="h-[34px] sm:h-[30px] flex items-center justify-center rounded-[5px] bg-[var(--surface-2)]/40 sx-mono text-[11px] text-[var(--ink-3)]/50">
               —
             </div>
           )}
@@ -221,10 +221,14 @@ export function ChainStrategyPicker({
         ) : (
           <div>
             {/* Column Header */}
-            <div className="grid grid-cols-[1fr_92px_1fr] items-center gap-2 px-1 pb-1.5 sx-eyebrow text-[9.5px]">
-              <span className="text-[var(--positive-ink)]">Calls ▲ (Cost / Lev)</span>
+            <div className="grid grid-cols-[1fr_76px_1fr] sm:grid-cols-[1fr_92px_1fr] items-center gap-1.5 sm:gap-2 px-0.5 sm:px-1 pb-1.5 sx-eyebrow text-[9.5px]">
+              <span className="text-[var(--positive-ink)]">
+                Calls ▲<span className="hidden sm:inline"> (Cost / Lev)</span>
+              </span>
               <span className="text-center">Strike</span>
-              <span className="text-right text-[var(--negative-ink)]">▼ Puts (Cost / Lev)</span>
+              <span className="text-right text-[var(--negative-ink)]">
+                ▼ Puts<span className="hidden sm:inline"> (Cost / Lev)</span>
+              </span>
             </div>
 
             {/* Strikes above spot */}
@@ -254,14 +258,14 @@ export function ChainStrategyPicker({
           </div>
         )
       ) : (
-        <div className="space-y-3 max-h-[260px] overflow-y-auto p-0.5">
+        <div className="space-y-3 max-h-[280px] overflow-y-auto p-0.5">
           {/* Ranges Table */}
           {rangeOptions.length > 0 && (
             <div>
               <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-2 pb-1 sx-eyebrow text-[9.5px]">
                 <span>Range</span>
-                <span className="text-right w-16">Cost</span>
-                <span className="text-right w-14">Pays</span>
+                <span className="text-right w-14 sm:w-16">Cost</span>
+                <span className="text-right w-12 sm:w-14">Pays</span>
               </div>
               <div className="space-y-1">
                 {rangeOptions.map((opt) => {
@@ -272,20 +276,20 @@ export function ChainStrategyPicker({
                       key={opt.raw.signature}
                       type="button"
                       onClick={() => onSelectOption(opt)}
-                      className={`w-full grid grid-cols-[1fr_auto_auto] items-center gap-2 px-2.5 py-2 rounded-[6px] border text-left transition-all cursor-pointer ${
+                      className={`w-full grid grid-cols-[1fr_auto_auto] items-center gap-2 px-2.5 py-2.5 sm:py-2 rounded-[6px] border text-left transition-all cursor-pointer ${
                         isSel
                           ? 'bg-[var(--accent-soft)] border-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
                           : 'bg-[var(--surface-2)]/50 border-[var(--line)] hover:border-[var(--line-strong)]'
                       }`}
                     >
-                      <span className="sx-mono text-[11.5px] font-medium text-[var(--ink)] truncate">
+                      <span className="sx-mono text-[11px] sm:text-[11.5px] font-medium text-[var(--ink)] truncate">
                         ${fmtShortStrike(sorted[0])}–${fmtShortStrike(sorted[sorted.length - 1])}{' '}
                         <span className="text-[10px] text-[var(--ink-3)]">{opt.structure}</span>
                       </span>
-                      <span className="sx-mono text-[11px] text-[var(--ink-2)] text-right w-16">
+                      <span className="sx-mono text-[11px] text-[var(--ink-2)] text-right w-14 sm:w-16">
                         {fmtUsdcPrecise(opt.pricePerContract)}
                       </span>
-                      <span className="sx-mono text-[11.5px] font-semibold text-[var(--accent-text)] text-right w-14">
+                      <span className="sx-mono text-[11.5px] font-semibold text-[var(--accent-text)] text-right w-12 sm:w-14">
                         {fmtMultiple(opt.maxPayoutMultiple)}
                       </span>
                     </button>
@@ -300,8 +304,8 @@ export function ChainStrategyPicker({
             <div>
               <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-2 pb-1 sx-eyebrow text-[9.5px]">
                 <span>Spread</span>
-                <span className="text-right w-16">Cost</span>
-                <span className="text-right w-14">Pays</span>
+                <span className="text-right w-14 sm:w-16">Cost</span>
+                <span className="text-right w-12 sm:w-14">Pays</span>
               </div>
               <div className="space-y-1">
                 {spreadOptions.map((opt) => {
@@ -313,13 +317,13 @@ export function ChainStrategyPicker({
                       key={opt.raw.signature}
                       type="button"
                       onClick={() => onSelectOption(opt)}
-                      className={`w-full grid grid-cols-[1fr_auto_auto] items-center gap-2 px-2.5 py-2 rounded-[6px] border text-left transition-all cursor-pointer ${
+                      className={`w-full grid grid-cols-[1fr_auto_auto] items-center gap-2 px-2.5 py-2.5 sm:py-2 rounded-[6px] border text-left transition-all cursor-pointer ${
                         isSel
                           ? 'bg-[var(--accent-soft)] border-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
                           : 'bg-[var(--surface-2)]/50 border-[var(--line)] hover:border-[var(--line-strong)]'
                       }`}
                     >
-                      <span className="sx-mono text-[11.5px] font-medium text-[var(--ink)] truncate">
+                      <span className="sx-mono text-[11px] sm:text-[11.5px] font-medium text-[var(--ink)] truncate">
                         <span
                           className={`mr-1 ${
                             isCall ? 'text-[var(--positive-ink)]' : 'text-[var(--negative-ink)]'
@@ -329,10 +333,10 @@ export function ChainStrategyPicker({
                         </span>
                         ${fmtStrike(sorted[0])} → ${fmtStrike(sorted[sorted.length - 1])}
                       </span>
-                      <span className="sx-mono text-[11px] text-[var(--ink-2)] text-right w-16">
+                      <span className="sx-mono text-[11px] text-[var(--ink-2)] text-right w-14 sm:w-16">
                         {fmtUsdcPrecise(opt.pricePerContract)}
                       </span>
-                      <span className="sx-mono text-[11.5px] font-semibold text-[var(--accent-text)] text-right w-14">
+                      <span className="sx-mono text-[11.5px] font-semibold text-[var(--accent-text)] text-right w-12 sm:w-14">
                         {fmtMultiple(opt.maxPayoutMultiple)}
                       </span>
                     </button>

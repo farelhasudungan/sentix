@@ -192,32 +192,32 @@ export function StrategyCarousel({ options }: StrategyCarouselProps) {
 
   return (
     <section className="relative border-b border-[var(--line)] bg-[var(--surface-2)]/45 overflow-hidden">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-22">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-22">
         {/* Centered Header + Segmented Carousel Controls */}
-        <div className="text-center max-w-2xl mx-auto mb-10">
+        <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
           <span className="sx-eyebrow inline-flex items-center gap-1.5 mb-2.5">
             <span className="w-1.5 h-1.5 rounded-[1px] bg-[var(--accent)]" />
             Strategy Architecture
           </span>
-          <h2 className="sx-display text-[30px] sm:text-[44px] font-semibold text-[var(--ink)]">
+          <h2 className="sx-display text-[26px] sm:text-[44px] font-semibold text-[var(--ink)]">
             Four defined-risk structures. One chain.
           </h2>
-          <p className="text-[14.5px] text-[var(--ink-2)] mt-2.5">
+          <p className="text-[13.5px] sm:text-[14.5px] text-[var(--ink-2)] mt-2.5">
             Cycle through every option payoff topology and scrub the settlement price to inspect real-time convexity.
           </p>
 
           {/* Carousel Controls Bar (< | Pills | >) */}
-          <div className="mt-6 inline-flex items-center gap-2 flex-wrap justify-center">
+          <div className="mt-5 sm:mt-6 inline-flex items-center gap-2 max-w-full justify-center">
             <button
               type="button"
               onClick={goPrev}
               aria-label="Previous strategy"
-              className="w-8 h-8 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-3)] text-[var(--ink-2)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer"
+              className="hidden sm:flex w-8 h-8 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-3)] text-[var(--ink-2)] hover:text-[var(--ink)] items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            <div className="sx-segmented bg-[var(--surface)] p-1">
+            <div className="sx-segmented bg-[var(--surface)] p-1 overflow-x-auto max-w-full sx-no-scrollbar">
               {SLIDES.map((s, idx) => (
                 <button
                   key={s.id}
@@ -227,7 +227,7 @@ export function StrategyCarousel({ options }: StrategyCarouselProps) {
                     setAutoPlay(false);
                     setActiveIndex(idx);
                   }}
-                  className="sx-segmented-item px-3 py-1 text-[12px]"
+                  className="sx-segmented-item px-2.5 sm:px-3 py-1 text-[11.5px] sm:text-[12px] whitespace-nowrap"
                 >
                   {s.id}
                 </button>
@@ -238,7 +238,7 @@ export function StrategyCarousel({ options }: StrategyCarouselProps) {
               type="button"
               onClick={goNext}
               aria-label="Next strategy"
-              className="w-8 h-8 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-3)] text-[var(--ink-2)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer"
+              className="hidden sm:flex w-8 h-8 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-3)] text-[var(--ink-2)] hover:text-[var(--ink)] items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -291,9 +291,9 @@ export function StrategyCarousel({ options }: StrategyCarouselProps) {
 
             <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] divide-y lg:divide-y-0 lg:divide-x divide-[var(--line)]">
               {/* Left Info Column */}
-              <div className="p-6 sm:p-7 flex flex-col justify-between gap-6">
+              <div className="p-4 sm:p-6 lg:p-7 flex flex-col justify-between gap-5 sm:gap-6">
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <span className="sx-eyebrow text-[10px] text-[var(--accent-text)]">
                       {slide.kicker}
                     </span>
@@ -302,7 +302,7 @@ export function StrategyCarousel({ options }: StrategyCarouselProps) {
                     </span>
                   </div>
 
-                  <h3 className="sx-display text-[24px] sm:text-[28px] font-semibold text-[var(--ink)]">
+                  <h3 className="sx-display text-[22px] sm:text-[28px] font-semibold text-[var(--ink)]">
                     {slide.title}
                   </h3>
                   <p className="text-[14px] font-medium text-[var(--ink)] mt-2">
@@ -369,8 +369,8 @@ export function StrategyCarousel({ options }: StrategyCarouselProps) {
               </div>
 
               {/* Right Interactive Payoff Playground Column */}
-              <div className="p-6 sm:p-7 sx-cross-grid flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="p-4 sm:p-6 lg:p-7 sx-cross-grid flex flex-col justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div>
                     <span className="sx-eyebrow block">Interactive Expiry Scrubber</span>
                     <span className="sx-mono text-[12px] text-[var(--ink-2)]">
@@ -380,7 +380,7 @@ export function StrategyCarousel({ options }: StrategyCarouselProps) {
                       </strong>
                     </span>
                   </div>
-                  <span className="sx-mono text-[10.5px] px-2 py-0.5 rounded-[5px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)]">
+                  <span className="sx-mono text-[10px] sm:text-[10.5px] px-2 py-0.5 rounded-[5px] border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] max-w-full truncate">
                     Strikes: {slide.strikes.map((k) => `$${(k / 1000).toFixed(1)}k`).join(' · ')}
                   </span>
                 </div>

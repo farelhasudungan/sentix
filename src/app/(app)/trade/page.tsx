@@ -146,10 +146,10 @@ function TradeTerminalContent() {
 
   return (
     <div className="flex-1 flex flex-col lg:h-[calc(100vh-56px)] lg:max-h-[calc(100vh-56px)] lg:overflow-hidden">
-      {/* Main 2-Column Trading Terminal */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_500px] lg:grid-rows-[minmax(0,1fr)] min-h-0 overflow-hidden">
-        {/* Left Column: Ticker Bar + Candlestick Chart + Positions/History */}
-        <div className="flex flex-col min-h-0 min-w-0 lg:overflow-hidden bg-[var(--surface)]">
+      {/* Main Terminal Grid: Mobile stacks Chart → Builder → Positions; Desktop locks 2-col */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_500px] lg:grid-rows-[minmax(0,1fr)_210px] min-h-0 lg:overflow-hidden">
+        {/* Top-Left: Asset Ticker Bar + Live Candlestick Chart */}
+        <div className="flex flex-col min-h-0 min-w-0 lg:col-start-1 lg:row-start-1 lg:overflow-hidden bg-[var(--surface)]">
           <AssetTickerBar
             assets={SUPPORTED_ASSETS}
             selectedAsset={selectedAsset}
@@ -166,17 +166,10 @@ function TradeTerminalContent() {
             selectedOption={selectedOption}
             expiryTimestamp={selectedExpiry}
           />
-
-          <TradePositionsPanel
-            openPositions={openPositions}
-            historyPositions={historyPositions}
-            isLoading={positionsLoading}
-            onSelectAsset={handleSelectAsset}
-          />
         </div>
 
-        {/* Right Column: Options Chain Builder & Order Ticket */}
-        <div className="min-h-0 lg:h-full lg:overflow-hidden border-t lg:border-t-0 border-[var(--line)]">
+        {/* Right Column (Desktop) / Second Section (Mobile): Options Chain Builder & Order Ticket */}
+        <div className="min-h-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:h-full lg:overflow-hidden border-t lg:border-t-0 border-[var(--line)]">
           <TradeBuilder
             asset={selectedAsset}
             spotPrice={spotPrice}
@@ -192,6 +185,16 @@ function TradeTerminalContent() {
             isLoading={quotesLoading}
           />
         </div>
+
+        {/* Bottom-Left (Desktop) / Third Section (Mobile): Positions & History */}
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:h-full lg:overflow-hidden">
+          <TradePositionsPanel
+            openPositions={openPositions}
+            historyPositions={historyPositions}
+            isLoading={positionsLoading}
+            onSelectAsset={handleSelectAsset}
+          />
+        </div>
       </div>
 
       {/* Bottom Terminal Status Bar */}
@@ -205,7 +208,7 @@ function TradeTerminalContent() {
       {/* Order Confirmation Toast */}
       {toast && (
         <div
-          className="fixed bottom-16 md:bottom-10 right-4 z-50 w-80 bg-[var(--surface)] border border-[var(--positive-border)] rounded-[10px] p-3.5"
+          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-10 inset-x-3 sm:inset-x-auto sm:right-4 z-50 sm:w-80 bg-[var(--surface)] border border-[var(--positive-border)] rounded-[10px] p-3.5"
           style={{ boxShadow: 'var(--modal-shadow)' }}
         >
           <div className="flex items-start gap-2.5">

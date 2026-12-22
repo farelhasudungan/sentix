@@ -30,16 +30,21 @@ export function PositionDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex justify-end bg-black/40 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[100] flex items-end sm:items-stretch sm:justify-end bg-black/40 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md h-full bg-[var(--surface)] border-l border-[var(--line-strong)] flex flex-col overflow-hidden"
+        className="w-full sm:max-w-md max-h-[88dvh] sm:max-h-none sm:h-full bg-[var(--surface)] border-t sm:border-t-0 sm:border-l border-[var(--line-strong)] rounded-t-[16px] sm:rounded-none flex flex-col overflow-hidden"
         style={{ boxShadow: 'var(--modal-shadow)' }}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Bottom-Sheet Drag Indicator */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+          <span className="w-10 h-1 rounded-full bg-[var(--line-strong)]" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--line)]">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 border-b border-[var(--line)] shrink-0">
           <div>
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
@@ -194,7 +199,7 @@ export function PositionDetailDrawer({
         </div>
 
         {/* Footer CTA */}
-        <div className="p-4 border-t border-[var(--line)] bg-[var(--surface-2)]/40">
+        <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 border-t border-[var(--line)] bg-[var(--surface-2)]/40 shrink-0">
           <Link
             href={`/trade?asset=${position.asset}`}
             onClick={onClose}

@@ -100,16 +100,16 @@ export function EquityCurveChart({ series }: EquityCurveChartProps) {
   const isPositiveNet = (hovered?.cumulativePnl ?? 0) >= 0;
 
   return (
-    <div className="sx-card p-5">
+    <div className="sx-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
             <span className="sx-eyebrow text-[10.5px]">Cumulative Settled PnL</span>
           </div>
-          <div className="mt-1.5 flex items-baseline gap-2.5">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
             <span
-              className={`sx-display sx-mono text-[28px] font-semibold ${
+              className={`sx-display sx-mono text-[24px] sm:text-[28px] font-semibold ${
                 hovered
                   ? isPositiveNet
                     ? 'text-[var(--positive-ink)]'
@@ -258,6 +258,8 @@ export function EquityCurveChart({ series }: EquityCurveChartProps) {
                   height={H - padT - padB}
                   fill="transparent"
                   onMouseEnter={() => setHoverIdx(i)}
+                  onClick={() => setHoverIdx(i)}
+                  onTouchStart={() => setHoverIdx(i)}
                   className="cursor-crosshair"
                 />
               );

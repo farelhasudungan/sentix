@@ -21,7 +21,7 @@ export function PerformanceBreakdown({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {/* Breakdown by Asset */}
-      <div className="sx-card p-5">
+      <div className="sx-card p-4 sm:p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
@@ -42,27 +42,27 @@ export function PerformanceBreakdown({
               const barPct = Math.max(4, (row.volume / maxAssetVol) * 100);
               return (
                 <div key={row.asset} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[12.5px]">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px] sm:text-[12.5px]">
+                    <div className="flex items-center gap-2 min-w-0">
                       {COIN_ICONS[row.asset] && (
                         <Image
                           src={COIN_ICONS[row.asset]}
                           alt={row.asset}
                           width={16}
                           height={16}
-                          className="object-contain"
+                          className="object-contain shrink-0"
                         />
                       )}
                       <span className="font-semibold text-[var(--ink)]">{row.asset}</span>
-                      <span className="sx-mono text-[11px] text-[var(--ink-3)]">
+                      <span className="sx-mono text-[10.5px] sm:text-[11px] text-[var(--ink-3)] truncate">
                         {row.trades} {row.trades === 1 ? 'trade' : 'trades'} ·{' '}
                         {row.settled > 0 ? `${row.winRate.toFixed(0)}% win` : 'open'}
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 sx-mono text-[12px]">
+                    <div className="flex items-center gap-2.5 sm:gap-3 sx-mono text-[11.5px] sm:text-[12px] shrink-0">
                       <span className="text-[var(--ink-2)]">{fmtUsd(row.volume)}</span>
                       <span
-                        className={`font-semibold w-20 text-right ${
+                        className={`font-semibold sm:w-20 text-right ${
                           row.netPnl >= 0
                             ? 'text-[var(--positive-ink)]'
                             : 'text-[var(--negative-ink)]'
@@ -86,7 +86,7 @@ export function PerformanceBreakdown({
       </div>
 
       {/* Breakdown by Option Structure */}
-      <div className="sx-card p-5">
+      <div className="sx-card p-4 sm:p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
@@ -107,18 +107,18 @@ export function PerformanceBreakdown({
               const barPct = Math.max(4, (row.trades / maxStructTrades) * 100);
               return (
                 <div key={row.structure} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[12.5px]">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px] sm:text-[12.5px]">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span className="font-semibold text-[var(--ink)]">{row.structure}</span>
-                      <span className="sx-mono text-[11px] text-[var(--ink-3)]">
+                      <span className="sx-mono text-[10.5px] sm:text-[11px] text-[var(--ink-3)] truncate">
                         {row.trades} {row.trades === 1 ? 'trade' : 'trades'} ·{' '}
                         {row.settled > 0 ? `${row.winRate.toFixed(0)}% win` : 'unsettled'}
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 sx-mono text-[12px]">
+                    <div className="flex items-center gap-2.5 sm:gap-3 sx-mono text-[11.5px] sm:text-[12px] shrink-0">
                       <span className="text-[var(--ink-2)]">{fmtUsd(row.volume)}</span>
                       <span
-                        className={`font-semibold w-20 text-right ${
+                        className={`font-semibold sm:w-20 text-right ${
                           row.netPnl >= 0
                             ? 'text-[var(--positive-ink)]'
                             : 'text-[var(--negative-ink)]'

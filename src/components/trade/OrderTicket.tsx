@@ -180,9 +180,9 @@ export function OrderTicket({
   return (
     <div className="space-y-3">
       {/* Selected Strategy Header */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[13.5px] font-semibold text-[var(--ink)] truncate">
+          <span className="text-[13px] sm:text-[13.5px] font-semibold text-[var(--ink)] truncate">
             {strategyTitle}
           </span>
           <span className="sx-mono text-[10.5px] px-1.5 py-0.5 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent-text)] font-semibold shrink-0">
@@ -198,7 +198,7 @@ export function OrderTicket({
             disabled={siblingIdx <= 0}
             onClick={() => siblingIdx > 0 && handleSelectSibling(siblings[siblingIdx - 1])}
             title="Previous strike"
-            className="w-6 h-6 rounded-[5px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 sm:w-6 sm:h-6 rounded-[5px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -211,14 +211,14 @@ export function OrderTicket({
               handleSelectSibling(siblings[siblingIdx + 1])
             }
             title="Next strike"
-            className="w-6 h-6 rounded-[5px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
+            className="w-7 h-7 sm:w-6 sm:h-6 rounded-[5px] border border-[var(--line)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)] disabled:opacity-35 flex items-center justify-center cursor-pointer"
           >
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
             onClick={handleClear}
-            className="h-6 px-2 rounded-[5px] border border-[var(--line)] bg-[var(--surface-2)] text-[11px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+            className="h-7 sm:h-6 px-2.5 sm:px-2 rounded-[5px] border border-[var(--line)] bg-[var(--surface-2)] text-[11px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
           >
             Clear
           </button>
@@ -257,9 +257,9 @@ export function OrderTicket({
               }
             }}
             placeholder="0.00"
-            className="flex-1 bg-transparent sx-mono text-[15px] font-semibold text-[var(--ink)] outline-none"
+            className="flex-1 min-w-0 bg-transparent sx-mono text-[16px] sm:text-[15px] font-semibold text-[var(--ink)] outline-none"
           />
-          <span className="sx-mono text-[11px] text-[var(--ink-3)]">USDC</span>
+          <span className="sx-mono text-[11px] text-[var(--ink-3)] shrink-0">USDC</span>
         </div>
 
         <div className="grid grid-cols-5 gap-1.5">
@@ -270,7 +270,7 @@ export function OrderTicket({
                 key={preset}
                 type="button"
                 onClick={() => setAmount(String(preset))}
-                className={`py-1.5 sx-mono text-[11px] ${
+                className={`py-2 sm:py-1.5 sx-mono text-[11px] ${
                   active ? 'sx-btn-primary' : 'sx-btn-secondary'
                 }`}
               >
@@ -284,7 +284,7 @@ export function OrderTicket({
               const floored = Math.floor(maxAllowed * 100) / 100;
               if (floored > 0) setAmount(floored.toString());
             }}
-            className="py-1.5 sx-btn-secondary sx-mono text-[11px]"
+            className="py-2 sm:py-1.5 sx-btn-secondary sx-mono text-[11px]"
           >
             Max
           </button>
@@ -306,41 +306,41 @@ export function OrderTicket({
       <PayoffSimulator key={option.raw.signature} option={option} investment={investment} />
 
       {/* 2x3 Key Metrics Summary Grid */}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2 px-3 py-2.5 rounded-[8px] border border-[var(--line)] bg-[var(--surface)] text-[11.5px]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[var(--ink-3)]">Price / contract</span>
+      <div className="grid grid-cols-2 gap-x-3 sm:gap-x-4 gap-y-2.5 sm:gap-y-2 px-3 py-2.5 rounded-[8px] border border-[var(--line)] bg-[var(--surface)] text-[11.5px]">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 min-w-0">
+          <span className="text-[10.5px] sm:text-[11.5px] text-[var(--ink-3)]">Price / contract</span>
           <span className="sx-mono font-semibold text-[var(--ink)]">
             {fmtUsdcPrecise(option.pricePerContract)}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[var(--ink-3)]">Max payout</span>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 min-w-0">
+          <span className="text-[10.5px] sm:text-[11.5px] text-[var(--ink-3)]">Max payout</span>
           <span className="sx-mono font-semibold text-[var(--ink)]">
             {maxGrossPayout === Infinity ? 'Uncapped' : fmtUsd(maxGrossPayout)}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[var(--ink-3)]">Breakeven</span>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 min-w-0">
+          <span className="text-[10.5px] sm:text-[11.5px] text-[var(--ink-3)]">Breakeven</span>
           <span className="sx-mono font-semibold text-[var(--ink)] truncate">
             {breakEvens.length >= 2
               ? `$${fmtShortStrike(breakEvens[0])}–$${fmtShortStrike(breakEvens[1])}`
               : `$${fmtStrike(breakEvens[0])}`}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[var(--ink-3)]">Max profit</span>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 min-w-0">
+          <span className="text-[10.5px] sm:text-[11.5px] text-[var(--ink-3)]">Max profit</span>
           <span className="sx-mono font-semibold text-[var(--positive-ink)]">
             {maxNetProfit === Infinity ? 'Uncapped' : `+${fmtUsd(Math.max(0, maxNetProfit))}`}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[var(--ink-3)]">Max loss</span>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 min-w-0">
+          <span className="text-[10.5px] sm:text-[11.5px] text-[var(--ink-3)]">Max loss</span>
           <span className="sx-mono font-semibold text-[var(--negative-ink)]">
             -{fmtUsd(investment)}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[var(--ink-3)]">Contracts</span>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 min-w-0">
+          <span className="text-[10.5px] sm:text-[11.5px] text-[var(--ink-3)]">Contracts</span>
           <span className="sx-mono font-semibold text-[var(--ink)]">
             {numContracts > 0 ? numContracts.toFixed(4) : '0.0000'}
           </span>

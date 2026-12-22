@@ -19,18 +19,27 @@ export function WalletModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-black/45 backdrop-blur-sm"
       onClick={closeWalletModal}
     >
       <div
-        className="w-full max-w-sm bg-[var(--surface)] border border-[var(--line-strong)] rounded-[12px] overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wallet-modal-title"
+        className="w-full sm:max-w-sm max-h-[88dvh] bg-[var(--surface)] border-t sm:border border-[var(--line-strong)] rounded-t-[16px] sm:rounded-[12px] overflow-hidden flex flex-col"
         style={{ boxShadow: 'var(--modal-shadow)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--line)]">
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+          <span className="w-10 h-1 rounded-full bg-[var(--line-strong)]" />
+        </div>
+        <div className="flex items-center justify-between px-5 py-3.5 sm:py-4 border-b border-[var(--line)] shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="w-2 h-2 bg-[var(--accent)] rounded-[1px]" />
-            <h2 className="text-[15px] font-semibold text-[var(--ink)] tracking-tight">
+            <h2
+              id="wallet-modal-title"
+              className="text-[15px] font-semibold text-[var(--ink)] tracking-tight"
+            >
               Connect wallet
             </h2>
           </div>
@@ -38,13 +47,13 @@ export function WalletModal() {
             type="button"
             onClick={closeWalletModal}
             aria-label="Close wallet modal"
-            className="w-7 h-7 rounded-[6px] text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-[6px] text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5">
+        <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5 overflow-y-auto">
           <p className="text-[13px] text-[var(--ink-2)] mb-4 leading-relaxed">
             Connect an EVM wallet on Base to trade options, inspect live positions, and track portfolio performance.
           </p>

@@ -127,16 +127,16 @@ export default function PositionsPage() {
 
   if (!isConnected) {
     return (
-      <main className="max-w-5xl w-full mx-auto px-4 lg:px-6 py-12">
-        <div className="sx-card p-10 text-center sx-cross-grid">
+      <main className="max-w-5xl w-full mx-auto px-3.5 sm:px-4 lg:px-6 py-8 sm:py-12">
+        <div className="sx-card p-6 sm:p-10 text-center sx-cross-grid">
           <span className="sx-eyebrow inline-flex items-center gap-1.5 mb-2">
             <span className="w-1.5 h-1.5 rounded-[1px] bg-[var(--accent)]" />
             Positions Console
           </span>
-          <h1 className="sx-display text-[32px] font-semibold text-[var(--ink)] mb-2">
+          <h1 className="sx-display text-[26px] sm:text-[32px] font-semibold text-[var(--ink)] mb-2">
             Connect your wallet
           </h1>
-          <p className="text-[14px] text-[var(--ink-2)] max-w-md mx-auto mb-6">
+          <p className="text-[13.5px] sm:text-[14px] text-[var(--ink-2)] max-w-md mx-auto mb-6">
             Monitor live ITM/OTM status, spot-to-strike distance, countdowns, and full settlement history on Base.
           </p>
           <button
@@ -153,39 +153,40 @@ export default function PositionsPage() {
   }
 
   return (
-    <main className="max-w-6xl w-full mx-auto px-4 lg:px-6 py-7 space-y-5">
+    <main className="max-w-6xl w-full mx-auto px-3.5 sm:px-4 lg:px-6 py-5 sm:py-7 space-y-4 sm:space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div>
           <span className="sx-eyebrow inline-flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-[1px] bg-[var(--accent)]" />
             Live Mark-to-Market &amp; Settlements
           </span>
-          <h1 className="sx-display text-[28px] sm:text-[34px] font-semibold text-[var(--ink)] mt-1">
+          <h1 className="sx-display text-[26px] sm:text-[34px] font-semibold text-[var(--ink)] mt-1">
             Positions
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={exportCsv}
             disabled={filtered.length === 0}
-            className="sx-btn-secondary h-8 px-3 cursor-pointer disabled:opacity-45"
+            className="sx-btn-secondary h-8 px-2.5 sm:px-3 cursor-pointer disabled:opacity-45"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <span className="hidden sm:inline">Export CSV</span>
+            <span className="sm:hidden">CSV</span>
           </button>
           <button
             type="button"
             onClick={refetch}
             disabled={isFetching}
-            className="sx-btn-secondary h-8 px-3 cursor-pointer"
+            className="sx-btn-secondary h-8 px-2.5 sm:px-3 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
-          <Link href="/trade" className="sx-btn-accent h-8 px-3.5">
+          <Link href="/trade" className="sx-btn-accent h-8 px-3 sm:px-3.5">
             <span>New trade</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
@@ -193,42 +194,42 @@ export default function PositionsPage() {
       </div>
 
       {/* Compact Stats Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        <div className="sx-card px-4 py-3">
-          <div className="sx-eyebrow">Active Open</div>
-          <div className="sx-mono text-[20px] font-semibold text-[var(--ink)] mt-1">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5">
+        <div className="sx-card px-3 sm:px-4 py-2.5 sm:py-3">
+          <div className="sx-eyebrow text-[9.5px] sm:text-[10px]">Active Open</div>
+          <div className="sx-mono text-[18px] sm:text-[20px] font-semibold text-[var(--ink)] mt-1">
             {activeCount}
           </div>
         </div>
-        <div className="sx-card px-4 py-3">
-          <div className="sx-eyebrow">Awaiting Settle</div>
-          <div className="sx-mono text-[20px] font-semibold text-[var(--ink-2)] mt-1">
+        <div className="sx-card px-3 sm:px-4 py-2.5 sm:py-3">
+          <div className="sx-eyebrow text-[9.5px] sm:text-[10px]">Awaiting Settle</div>
+          <div className="sx-mono text-[18px] sm:text-[20px] font-semibold text-[var(--ink-2)] mt-1">
             {expiredCount}
           </div>
         </div>
-        <div className="sx-card px-4 py-3">
-          <div className="sx-eyebrow">Est. Open Payout</div>
-          <div className="sx-mono text-[20px] font-semibold text-[var(--accent-text)] mt-1">
+        <div className="sx-card px-3 sm:px-4 py-2.5 sm:py-3">
+          <div className="sx-eyebrow text-[9.5px] sm:text-[10px]">Est. Open Payout</div>
+          <div className="sx-mono text-[18px] sm:text-[20px] font-semibold text-[var(--accent-text)] mt-1 truncate">
             {fmtUsd(estimatedActivePayout)}
           </div>
         </div>
-        <div className="sx-card px-4 py-3">
-          <div className="sx-eyebrow">Settled Won</div>
-          <div className="sx-mono text-[20px] font-semibold text-[var(--positive-ink)] mt-1">
+        <div className="sx-card px-3 sm:px-4 py-2.5 sm:py-3">
+          <div className="sx-eyebrow text-[9.5px] sm:text-[10px]">Settled Won</div>
+          <div className="sx-mono text-[18px] sm:text-[20px] font-semibold text-[var(--positive-ink)] mt-1">
             {wonCount}
           </div>
         </div>
-        <div className="sx-card px-4 py-3 col-span-2 sm:col-span-1">
-          <div className="sx-eyebrow">Settled Lost</div>
-          <div className="sx-mono text-[20px] font-semibold text-[var(--negative-ink)] mt-1">
+        <div className="sx-card px-3 sm:px-4 py-2.5 sm:py-3 col-span-2 sm:col-span-1">
+          <div className="sx-eyebrow text-[9.5px] sm:text-[10px]">Settled Lost</div>
+          <div className="sx-mono text-[18px] sm:text-[20px] font-semibold text-[var(--negative-ink)] mt-1">
             {lostCount}
           </div>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="sx-segmented overflow-x-auto max-w-full">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="sx-segmented overflow-x-auto max-w-full sx-no-scrollbar">
           {(
             [
               { id: 'all', label: `All (${allPositions.length})` },
@@ -250,15 +251,15 @@ export default function PositionsPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="sx-segmented">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
+          <div className="sx-segmented overflow-x-auto max-w-full sx-no-scrollbar">
             {['ALL', ...SUPPORTED_ASSETS].map((asset) => (
               <button
                 key={asset}
                 type="button"
                 data-active={assetFilter === asset}
                 onClick={() => setAssetFilter(asset)}
-                className="sx-segmented-item sx-mono text-[11px] px-2"
+                className="sx-segmented-item sx-mono text-[11px] px-2 whitespace-nowrap"
               >
                 {asset}
               </button>
@@ -298,7 +299,151 @@ export default function PositionsPage() {
             </Link>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Position Cards */}
+            <div className="md:hidden divide-y divide-[var(--line)]">
+              {filtered.map((pos) => {
+                const isOpen = pos.status === 'ACTIVE' || pos.status === 'EXPIRED';
+                const displayPayout = isOpen ? pos.estimatedPayout : pos.payout;
+                const displayPnl = isOpen ? pos.estimatedPnl : pos.pnl;
+                const displayPct = isOpen ? pos.estimatedPnlPercent : pos.pnlPercent;
+                const refSpot = isOpen ? pos.spotPrice : pos.settlementPrice;
+                const distPct =
+                  refSpot && pos.breakEven > 0
+                    ? ((refSpot - pos.breakEven) / pos.breakEven) * 100
+                    : null;
+                const progressWidth =
+                  pos.moneyness === 'ITM' || pos.status === 'WON'
+                    ? 100
+                    : distPct !== null
+                      ? Math.max(8, Math.min(92, 100 - Math.abs(distPct) * 8))
+                      : 25;
+
+                return (
+                  <button
+                    key={pos.id}
+                    type="button"
+                    onClick={() => setSelectedPosition(pos)}
+                    className="w-full text-left p-3.5 space-y-2.5 active:bg-[var(--surface-2)] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {COIN_ICONS[pos.asset] && (
+                          <Image
+                            src={COIN_ICONS[pos.asset]}
+                            alt={pos.asset}
+                            width={18}
+                            height={18}
+                            className="object-contain shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[13.5px] font-semibold text-[var(--ink)]">
+                              {pos.asset}
+                            </span>
+                            <span
+                              className={`sx-mono text-[10px] px-1.5 py-0.5 rounded-[4px] font-medium ${
+                                pos.type === 'CALL'
+                                  ? 'bg-[var(--positive-soft)] text-[var(--positive-ink)]'
+                                  : 'bg-[var(--negative-soft)] text-[var(--negative-ink)]'
+                              }`}
+                            >
+                              {pos.type}
+                            </span>
+                            <span className="sx-mono text-[10px] text-[var(--ink-3)]">
+                              {pos.structure}
+                            </span>
+                          </div>
+                          <div className="sx-mono text-[11px] text-[var(--ink-2)] mt-0.5 truncate">
+                            {pos.strikes.length > 1
+                              ? `$${fmtStrike(pos.strikes[0])} → $${fmtStrike(
+                                  pos.strikes[pos.strikes.length - 1]
+                                )}`
+                              : `$${fmtStrike(pos.strike)}`}{' '}
+                            · B/E ${fmtStrike(pos.breakEven)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div
+                          className={`sx-mono text-[13px] font-semibold ${
+                            displayPnl >= 0
+                              ? 'text-[var(--positive-ink)]'
+                              : 'text-[var(--negative-ink)]'
+                          }`}
+                        >
+                          {fmtSignedUsd(displayPnl)}
+                        </div>
+                        <div className="sx-mono text-[10px] text-[var(--ink-3)]">
+                          {fmtPercent(displayPct)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Progress to Break-Even */}
+                    <div>
+                      <div className="flex items-center justify-between sx-mono text-[10.5px] mb-1">
+                        <span className="text-[var(--ink-3)]">
+                          {isOpen ? 'Spot' : 'Settled'}{' '}
+                          <strong className="text-[var(--ink)] font-medium">
+                            {refSpot ? `$${fmtPrice(refSpot)}` : '—'}
+                          </strong>
+                        </span>
+                        <span className="text-[var(--ink-3)]">
+                          {distPct !== null ? fmtPercent(distPct) : '—'}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[var(--surface-2)] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            pos.moneyness === 'ITM' || pos.status === 'WON'
+                              ? 'bg-[var(--positive)]'
+                              : pos.moneyness === 'NEAR'
+                                ? 'bg-[var(--warning)]'
+                                : 'bg-[var(--accent)]/60'
+                          }`}
+                          style={{ width: `${progressWidth}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Bottom Row: Cost / Payout / Expiry / Status */}
+                    <div className="flex items-center justify-between gap-2 pt-0.5 sx-mono text-[11px]">
+                      <span className="text-[var(--ink-3)]">
+                        Cost <span className="text-[var(--ink-2)]">{fmtUsd(pos.premium)}</span> · Pay{' '}
+                        <span className="text-[var(--ink)]">{fmtUsd(displayPayout)}</span>
+                      </span>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {pos.status === 'ACTIVE' ? (
+                          <CountdownTimer expiryTimestamp={pos.expiryTimestamp} compact />
+                        ) : (
+                          <span className="text-[var(--ink-3)]">{pos.expiry}</span>
+                        )}
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-[4px] font-semibold ${
+                            pos.status === 'WON' || pos.moneyness === 'ITM'
+                              ? 'bg-[var(--positive-soft)] text-[var(--positive-ink)]'
+                              : pos.status === 'LOST'
+                                ? 'bg-[var(--negative-soft)] text-[var(--negative-ink)]'
+                                : pos.moneyness === 'NEAR'
+                                  ? 'bg-[var(--warning-soft)] text-[var(--warning-ink)]'
+                                  : 'bg-[var(--surface-2)] text-[var(--ink-2)]'
+                          }`}
+                        >
+                          {isOpen ? pos.moneyness : pos.status}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-[12.5px] min-w-[820px]">
               <thead className="border-b border-[var(--line)] bg-[var(--surface-2)]/50">
                 <tr className="sx-eyebrow text-[9.5px]">
@@ -478,6 +623,7 @@ export default function PositionsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

@@ -375,23 +375,23 @@ export function PayoffSimulator({ option, investment }: PayoffSimulatorProps) {
       {/* Enlarged Payoff Modal */}
       {expanded && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/45 backdrop-blur-sm"
           onClick={() => setExpanded(false)}
         >
           <div
-            className="w-full max-w-2xl bg-[var(--surface)] border border-[var(--line-strong)] rounded-[12px] overflow-hidden"
+            className="w-full max-w-2xl max-h-[90dvh] bg-[var(--surface)] border border-[var(--line-strong)] rounded-[12px] flex flex-col overflow-hidden"
             style={{ boxShadow: 'var(--modal-shadow)' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)]">
-              <div>
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[var(--line)] shrink-0">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
-                  <h3 className="text-[14px] font-semibold text-[var(--ink)]">
+                  <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)] shrink-0" />
+                  <h3 className="text-[13.5px] sm:text-[14px] font-semibold text-[var(--ink)] truncate">
                     Payoff at expiry — {option.asset} {option.type} ({option.structure})
                   </h3>
                 </div>
-                <p className="sx-mono text-[11px] text-[var(--ink-3)] mt-0.5">
+                <p className="sx-mono text-[10.5px] sm:text-[11px] text-[var(--ink-3)] mt-0.5 truncate">
                   Spot ${fmtPrice(option.currentPrice)} · Stake {fmtUsd(investment)} USDC ·{' '}
                   {numContracts.toFixed(4)} contracts
                 </p>
@@ -399,12 +399,12 @@ export function PayoffSimulator({ option, investment }: PayoffSimulatorProps) {
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
-                className="w-7 h-7 rounded-[6px] text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-[6px] text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5">
+            <div className="p-4 sm:p-5 overflow-y-auto">
               {outcomeSummary}
               <PayoffSvg
                 option={option}
