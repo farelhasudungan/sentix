@@ -11,6 +11,7 @@ import {
   type IPriceLine,
   type Time,
 } from 'lightweight-charts';
+import { Check, ChevronDown } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { fetchCandlesPage, useCandles } from '@/hooks/useQuotes';
 import { PixelLoader } from '@/components/ui/PixelLoader';
@@ -18,7 +19,20 @@ import { CountdownTimer } from '@/components/ui/CountdownTimer';
 import { fmtPrice, fmtStrike, formatExpiryTabTitle } from '@/lib/format';
 import type { Candle, CandleInterval, Option } from '@/types';
 
-const INTERVALS: CandleInterval[] = ['1m', '5m', '15m', '30m', '1h', '4h', '1d', '1w'];
+const INTRADAY_INTERVALS: { id: CandleInterval; label: string }[] = [
+  { id: '1m', label: '1m' },
+  { id: '5m', label: '5m' },
+  { id: '15m', label: '15m' },
+  { id: '30m', label: '30m' },
+  { id: '1h', label: '1h' },
+  { id: '4h', label: '4h' },
+];
+
+const MACRO_INTERVALS: { id: CandleInterval; label: string; hint: string }[] = [
+  { id: '1d', label: '1d', hint: 'Daily' },
+  { id: '1w', label: '1w', hint: 'Full history' },
+];
+
 const EMPTY_CANDLES: Candle[] = [];
 const BACKFILL_EDGE_BARS = 25;
 const BACKFILL_CHUNK_LIMIT = 500;
@@ -76,6 +90,7 @@ export function CandlestickChart({
   const seriesKey = `${asset}:${interval}`;
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const timeframeMenuRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const priceLinesRef = useRef<IPriceLine[]>([]);
@@ -89,11 +104,31 @@ export function CandlestickChart({
   const suppressBackfillUntilRef = useRef<number>(0);
 
   const [profitBand, setProfitBand] = useState<ProfitBandCoords | null>(null);
+  const [tfMenuOpen, setTfMenuOpen] = useState(false);
   const [historyByKey, setHistoryByKey] = useState<Record<string, HistoryCacheEntry>>({});
   const [scrollViewState, setScrollViewState] = useState<{ key: string; scrolled: boolean }>({
     key: '',
     scrolled: false,
   });
+
+  // Dismiss timeframe dropdown on outside click or Escape
+  useEffect(() => {
+    if (!tfMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (timeframeMenuRef.current && !timeframeMenuRef.current.contains(e.target as Node)) {
+        setTfMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTfMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [tfMenuOpen]);
 
   const historyEntry = historyByKey[seriesKey];
   const activeOlderCandles = historyEntry?.olderCandles ?? EMPTY_CANDLES;
@@ -320,7 +355,12 @@ export function CandlestickChart({
         secondsVisible: false,
         rightOffset: 10,
       },
-      handleScroll: true,
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: false,
+      },
       handleScale: true,
     });
 
@@ -459,15 +499,14 @@ export function CandlestickChart({
     requestAnimationFrame(() => computeProfitBandRef.current());
   }, [interval, seriesKey]);
 
-  const handleFitAll = useCallback(() => {
-    const chart = chartRef.current;
-    if (!chart || prevCountRef.current <= 0) return;
-
-    suppressBackfillUntilRef.current = Date.now() + 450;
-    chart.timeScale().fitContent();
-    setScrollViewState({ key: seriesKey, scrolled: true });
-    requestAnimationFrame(() => computeProfitBandRef.current());
-  }, [seriesKey]);
+  const handleSelectInterval = (tf: CandleInterval) => {
+    setTfMenuOpen(false);
+    if (tf === interval && isScrolledBack) {
+      jumpToLatest();
+    } else {
+      onIntervalChange(tf);
+    }
+  };
 
   // Sync candle data while preserving viewport during live refreshes & left-edge backfill
   useEffect(() => {
@@ -623,36 +662,26 @@ export function CandlestickChart({
 
   const expiryMeta = expiryTimestamp ? formatExpiryTabTitle(expiryTimestamp) : null;
 
-  const earliestLabel = useMemo(() => {
-    if (oldestTime === null) return null;
-    const d = new Date(oldestTime * 1000);
-    return d.toLocaleDateString('en-US', {
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
-  }, [oldestTime]);
-
   return (
-    <div className="isolate z-0 flex flex-col flex-1 min-h-[260px] lg:min-h-0 bg-[var(--surface)] relative overflow-hidden">
+    <div className="isolate z-0 flex flex-col flex-1 min-h-[300px] sm:min-h-[350px] lg:min-h-0 bg-[var(--surface)] relative">
       {/* Chart Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--line)]">
-        <div className="flex items-baseline gap-2.5">
-          <span className="sx-eyebrow text-[11px] text-[var(--ink-2)] font-semibold">
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2 sm:py-2.5 border-b border-[var(--line)] relative z-30">
+        <div className="flex items-baseline gap-2 sm:gap-2.5 min-w-0">
+          <span className="sx-eyebrow text-[10px] sm:text-[11px] text-[var(--ink-2)] font-semibold shrink-0">
             {asset} / USD
           </span>
-          <span className="sx-display sx-mono text-[22px] font-semibold text-[var(--ink)]">
+          <span className="sx-display sx-mono text-[18px] sm:text-[22px] font-semibold text-[var(--ink)] truncate">
             {displaySpot > 0 ? `$${fmtPrice(displaySpot)}` : '—'}
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--positive-ink)] font-medium">
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[var(--positive-ink)] font-medium shrink-0">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--positive)] animate-pulse" />
             <span className="sx-mono text-[10px] uppercase tracking-wider">live</span>
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {expiryMeta && expiryTimestamp && (
-            <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-[6px] border border-[var(--warning-border)] bg-[var(--warning-soft)]">
+            <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-[6px] border border-[var(--warning-border)] bg-[var(--warning-soft)]">
               <span className="sx-mono text-[10.5px] font-medium text-[var(--warning-ink)]">
                 Closes {expiryMeta.title.toLowerCase()} {expiryMeta.subtitle.split('·')[1]?.trim()}
               </span>
@@ -665,47 +694,99 @@ export function CandlestickChart({
             </div>
           )}
 
-          {/* Timeframe Switcher */}
-          <div className="flex items-center gap-1.5">
-            <div className="sx-segmented">
-              {INTERVALS.map((tf) => (
-                <button
-                  key={tf}
-                  type="button"
-                  data-active={interval === tf}
-                  onClick={() => {
-                    if (tf === interval && isScrolledBack) {
-                      jumpToLatest();
-                    } else {
-                      onIntervalChange(tf);
-                    }
-                  }}
-                  className="sx-segmented-item sx-mono text-[11px] px-1.5 sm:px-2 py-0.5"
-                >
-                  {tf}
-                </button>
-              ))}
-            </div>
-
+          {/* Compact Timeframe Dropdown */}
+          <div className="relative" ref={timeframeMenuRef}>
             <button
               type="button"
-              onClick={handleFitAll}
-              disabled={candles.length === 0}
-              title={
-                earliestLabel
-                  ? `Fit all loaded history since ${earliestLabel} (scroll left to load more, or use 1w for full listing history)`
-                  : 'Fit loaded history'
-              }
-              className="h-[26px] px-2 rounded-[6px] border border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)] text-[var(--ink-2)] sx-mono text-[10.5px] font-medium transition-colors cursor-pointer disabled:opacity-40"
+              onClick={() => setTfMenuOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={tfMenuOpen}
+              aria-label={`Chart timeframe ${interval}`}
+              className={`h-8 sm:h-7 px-2.5 rounded-[7px] border inline-flex items-center gap-1.5 sx-mono text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                tfMenuOpen
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                  : 'border-[var(--line-strong)] bg-[var(--surface-2)] hover:border-[var(--ink-3)] text-[var(--ink)]'
+              }`}
             >
-              All
+              <span>{interval}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-[var(--ink-3)] transition-transform duration-150 ${
+                  tfMenuOpen ? 'rotate-180 text-[var(--accent-text)]' : ''
+                }`}
+              />
             </button>
+
+            {tfMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-[calc(100%+6px)] w-56 max-w-[calc(100vw-24px)] rounded-[10px] border border-[var(--line-strong)] bg-[var(--surface)] p-2 z-50"
+                style={{ boxShadow: 'var(--modal-shadow)' }}
+              >
+                <div className="px-1.5 pb-1.5 sx-eyebrow text-[9.5px]">Intraday</div>
+                <div className="grid grid-cols-3 gap-1">
+                  {INTRADAY_INTERVALS.map((tf) => {
+                    const active = interval === tf.id;
+                    return (
+                      <button
+                        key={tf.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        onClick={() => handleSelectInterval(tf.id)}
+                        className={`h-9 sm:h-8 rounded-[6px] sx-mono text-[11.5px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--accent)] text-white font-semibold'
+                            : 'bg-[var(--surface-2)]/70 hover:bg-[var(--surface-3)] text-[var(--ink-2)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {tf.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-2.5 pt-2 border-t border-[var(--line)]">
+                  <div className="px-1.5 pb-1.5 sx-eyebrow text-[9.5px]">Higher Timeframe</div>
+                  <div className="space-y-1">
+                    {MACRO_INTERVALS.map((tf) => {
+                      const active = interval === tf.id;
+                      return (
+                        <button
+                          key={tf.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => handleSelectInterval(tf.id)}
+                          className={`w-full h-9 sm:h-8 px-2.5 rounded-[6px] flex items-center justify-between transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-semibold'
+                              : 'hover:bg-[var(--surface-2)] text-[var(--ink)]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className="sx-mono text-[11.5px] font-semibold">{tf.label}</span>
+                            <span
+                              className={`text-[11px] ${
+                                active ? 'text-[var(--accent-text)]/80' : 'text-[var(--ink-3)]'
+                              }`}
+                            >
+                              {tf.hint}
+                            </span>
+                          </span>
+                          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* Chart Canvas Area */}
-      <div className="relative flex-1 min-h-[240px] sx-cross-grid overflow-hidden">
+      <div className="isolate z-0 relative flex-1 min-h-[250px] sm:min-h-[290px] lg:min-h-0 sx-cross-grid overflow-hidden">
         {/* Shaded Profit Zone Overlay */}
         {profitBand && (
           <div
