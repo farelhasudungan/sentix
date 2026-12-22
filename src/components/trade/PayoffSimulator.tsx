@@ -3,12 +3,62 @@
 import React, { useMemo, useState, useId } from 'react';
 import { Maximize2, X } from 'lucide-react';
 import type { Option } from '@/types';
-import { getBreakEvens, payoutAtPrice } from '@/lib/api/payouts';
+import { getBreakEvens, payoutAtPrice, sellerPnlAtPrice } from '@/lib/api/payouts';
 import { fmtPrice, fmtSignedUsd, fmtStrike, fmtUsd } from '@/lib/format';
 
 interface PayoffSimulatorProps {
   option: Option;
   investment: number;
+}
+
+function getUsdValuation(option: Option, investment: number) {
+  const isSell = option.side === 'SELL';
+  const isCoveredCall = isSell && option.type === 'CALL' && !option.collateralIsUsd;
+  const numContracts = isSell
+    ? isCoveredCall
+      ? investment
+      : option.strike > 0
+        ? investment / option.strike
+        : 0
+    : option.pricePerContract > 0
+      ? investment / option.pricePerContract
+      : 0;
+
+  const usdPricePerContract = isCoveredCall
+    ? option.pricePerContract * option.currentPrice
+    : option.pricePerContract;
+
+  const investmentUsd = isCoveredCall ? investment * option.currentPrice : investment;
+  const premiumEarnedUsd = isSell ? numContracts * usdPricePerContract : 0;
+
+  return {
+    isSell,
+    isCoveredCall,
+    numContracts,
+    usdPricePerContract,
+    investmentUsd,
+    premiumEarnedUsd,
+  };
+}
+
+function evalPnl(
+  option: Option,
+  numContracts: number,
+  investmentUsd: number,
+  premiumEarnedUsd: number,
+  price: number
+): number {
+  const isCall = option.type === 'CALL';
+  if (option.side === 'SELL') {
+    return sellerPnlAtPrice(
+      option.raw.order.strikes,
+      isCall,
+      numContracts,
+      premiumEarnedUsd,
+      price
+    );
+  }
+  return payoutAtPrice(option.raw.order.strikes, isCall, numContracts, price) - investmentUsd;
 }
 
 function PayoffSvg({
@@ -26,34 +76,35 @@ function PayoffSvg({
 }) {
   const uid = useId().replace(/:/g, '');
   const isCall = option.type === 'CALL';
-  const numContracts =
-    option.pricePerContract > 0 ? investment / option.pricePerContract : 0;
+  const { numContracts, usdPricePerContract, investmentUsd, premiumEarnedUsd } =
+    getUsdValuation(option, investment);
 
   const { lo, hi, pts, maxPnl, minPnl, breakEvens } = useMemo(() => {
     const anchors = [option.currentPrice, ...option.strikes].filter((n) => n > 0);
     const minAnchor = Math.min(...anchors);
     const maxAnchor = Math.max(...anchors);
-    const spread = Math.max(maxAnchor - minAnchor, option.currentPrice * 0.08);
+    const spread = Math.max(maxAnchor - minAnchor, option.currentPrice * 0.08, 1e-4);
     const loBound = Math.max(0, minAnchor - spread * 1.15);
     const hiBound = maxAnchor + spread * 1.15;
 
     const steps = 90;
     const points = Array.from({ length: steps + 1 }, (_, i) => {
       const price = loBound + ((hiBound - loBound) * i) / steps;
-      const payout = payoutAtPrice(option.raw.order.strikes, isCall, numContracts, price);
-      return { price, pnl: payout - investment };
+      const pnl = evalPnl(option, numContracts, investmentUsd, premiumEarnedUsd, price);
+      return { price, pnl };
     });
 
     const pnls = points.map((p) => p.pnl);
     const be = getBreakEvens(
       option.raw.order.strikes,
       isCall,
-      option.pricePerContract,
+      usdPricePerContract,
       option.currentPrice
     );
 
-    const maxComputed = Math.max(...pnls, investment * 0.5, 1);
-    const minComputed = Math.min(...pnls, -investment, -maxComputed * 0.26, -1);
+    const refBase = Math.max(option.side === 'SELL' ? premiumEarnedUsd : investmentUsd, 1);
+    const maxComputed = Math.max(...pnls, refBase * 0.5, 1);
+    const minComputed = Math.min(...pnls, option.side === 'SELL' ? -refBase * 2 : -refBase, -maxComputed * 0.26, -1);
 
     return {
       lo: loBound,
@@ -63,11 +114,11 @@ function PayoffSvg({
       minPnl: minComputed,
       breakEvens: be,
     };
-  }, [option, isCall, numContracts, investment]);
+  }, [option, isCall, numContracts, usdPricePerContract, investmentUsd, premiumEarnedUsd]);
 
   const W = large ? 620 : 420;
   const H = large ? 220 : 128;
-  const padL = 44;
+  const padL = 48;
   const padR = 14;
   const padT = 18;
   const padB = 20;
@@ -80,17 +131,16 @@ function PayoffSvg({
 
   const zeroY = y(0);
   const clampedTarget = Math.max(lo, Math.min(hi, targetPrice));
-  const targetPayout = payoutAtPrice(
-    option.raw.order.strikes,
-    isCall,
+  const targetPnl = evalPnl(
+    option,
     numContracts,
+    investmentUsd,
+    premiumEarnedUsd,
     clampedTarget
   );
-  const targetPnl = targetPayout - investment;
   const targetX = clampX(x(clampedTarget));
   const targetY = y(targetPnl);
 
-  // Split curve segments into positive (green) & negative (red) paths
   const fullPath = pts
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.price).toFixed(1)} ${y(p.pnl).toFixed(1)}`)
     .join(' ');
@@ -107,7 +157,6 @@ function PayoffSvg({
         aria-label="Payoff at expiry curve"
       >
         <defs>
-          {/* Halftone Dot-Matrix Pattern for Positive Profit Fill */}
           <pattern
             id={`dots-${uid}`}
             width="5"
@@ -125,7 +174,6 @@ function PayoffSvg({
           </clipPath>
         </defs>
 
-        {/* Zero line */}
         <line
           x1={padL}
           y1={zeroY}
@@ -136,11 +184,9 @@ function PayoffSvg({
           strokeDasharray="3 3"
         />
 
-        {/* Positive halftone fill & negative tint fill */}
         <path d={areaPath} fill={`url(#dots-${uid})`} clipPath={`url(#clip-pos-${uid})`} />
         <path d={areaPath} fill="var(--negative)" fillOpacity="0.09" clipPath={`url(#clip-neg-${uid})`} />
 
-        {/* Colored curve lines */}
         <path
           d={fullPath}
           fill="none"
@@ -156,7 +202,6 @@ function PayoffSvg({
           clipPath={`url(#clip-neg-${uid})`}
         />
 
-        {/* Spot vertical dashed marker */}
         <line
           x1={spotX}
           y1={padT}
@@ -168,7 +213,6 @@ function PayoffSvg({
           strokeDasharray="2 3"
         />
 
-        {/* Break-even dots */}
         {breakEvens.map((be, idx) => {
           const bx = clampX(x(be));
           return (
@@ -184,7 +228,6 @@ function PayoffSvg({
           );
         })}
 
-        {/* Active target vertical guide + dot */}
         <line
           x1={targetX}
           y1={padT}
@@ -203,7 +246,6 @@ function PayoffSvg({
           strokeWidth="2"
         />
 
-        {/* Left Y axis labels */}
         <text
           x={padL - 6}
           y={padT + 4}
@@ -212,7 +254,7 @@ function PayoffSvg({
           fontFamily="var(--font-geist-mono), monospace"
           textAnchor="end"
         >
-          +{fmtUsd(maxPnl, 0)}
+          +{fmtUsd(Math.max(0, maxPnl), 0)}
         </text>
         {Math.abs(zeroY - (H - padB)) >= 14 && Math.abs(zeroY - (padT + 4)) >= 14 && (
           <text
@@ -234,10 +276,9 @@ function PayoffSvg({
           fontFamily="var(--font-geist-mono), monospace"
           textAnchor="end"
         >
-          -{fmtUsd(investment, 0)}
+          {minPnl < 0 ? `-${fmtUsd(Math.abs(minPnl), 0)}` : '$0'}
         </text>
 
-        {/* Bottom X labels */}
         <text
           x={padL}
           y={H - 4}
@@ -269,7 +310,6 @@ function PayoffSvg({
         </text>
       </svg>
 
-      {/* Interactive Settlement Price Slider */}
       <div className="mt-1.5 flex items-center gap-2.5">
         <span className="sx-mono text-[10px] text-[var(--ink-3)] shrink-0">
           ${fmtStrike(lo)}
@@ -293,26 +333,25 @@ function PayoffSvg({
 }
 
 export function PayoffSimulator({ option, investment }: PayoffSimulatorProps) {
-  const [targetPrice, setTargetPrice] = useState<number>(option.breakEven || option.currentPrice);
-  const [priceInput, setPriceInput] = useState<string>(
-    (option.breakEven || option.currentPrice).toFixed(option.currentPrice >= 100 ? 2 : 3)
-  );
+  const initialPrice = option.breakEven || option.currentPrice;
+  const priceDigits = option.currentPrice >= 100 ? 2 : option.currentPrice >= 1 ? 3 : 4;
+  const [targetPrice, setTargetPrice] = useState<number>(initialPrice);
+  const [priceInput, setPriceInput] = useState<string>(initialPrice.toFixed(priceDigits));
   const [expanded, setExpanded] = useState(false);
 
   const handleSliderChange = (next: number) => {
     setTargetPrice(next);
-    setPriceInput(next.toFixed(option.currentPrice >= 100 ? 2 : 3));
+    setPriceInput(next.toFixed(priceDigits));
   };
 
-  const numContracts =
-    option.pricePerContract > 0 ? investment / option.pricePerContract : 0;
-  const simulatedPayout = payoutAtPrice(
-    option.raw.order.strikes,
-    option.type === 'CALL',
+  const { numContracts, investmentUsd, premiumEarnedUsd } = getUsdValuation(option, investment);
+  const simulatedPnl = evalPnl(
+    option,
     numContracts,
+    investmentUsd,
+    premiumEarnedUsd,
     targetPrice
   );
-  const simulatedPnl = simulatedPayout - investment;
   const isNearZero = Math.abs(simulatedPnl) < 0.05;
 
   const outcomeSummary = (
@@ -333,7 +372,7 @@ export function PayoffSimulator({ option, investment }: PayoffSimulatorProps) {
                 if (!isNaN(parsed) && parsed > 0) setTargetPrice(parsed);
               }
             }}
-            className="w-[72px] bg-transparent sx-mono text-[11.5px] font-semibold text-[var(--ink)] outline-none"
+            className="w-[74px] bg-transparent sx-mono text-[11.5px] font-semibold text-[var(--ink)] outline-none"
           />
         </span>
         {isNearZero ? (
@@ -372,7 +411,6 @@ export function PayoffSimulator({ option, investment }: PayoffSimulatorProps) {
         />
       </div>
 
-      {/* Enlarged Payoff Modal */}
       {expanded && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/45 backdrop-blur-sm"
@@ -388,12 +426,14 @@ export function PayoffSimulator({ option, investment }: PayoffSimulatorProps) {
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)] shrink-0" />
                   <h3 className="text-[13.5px] sm:text-[14px] font-semibold text-[var(--ink)] truncate">
-                    Payoff at expiry — {option.asset} {option.type} ({option.structure})
+                    {option.side === 'SELL' ? 'Writer' : 'Payoff'} at expiry — {option.asset}{' '}
+                    {option.type} ({option.structure})
                   </h3>
                 </div>
                 <p className="sx-mono text-[10.5px] sm:text-[11px] text-[var(--ink-3)] mt-0.5 truncate">
-                  Spot ${fmtPrice(option.currentPrice)} · Stake {fmtUsd(investment)} USDC ·{' '}
-                  {numContracts.toFixed(4)} contracts
+                  Spot ${fmtPrice(option.currentPrice)} ·{' '}
+                  {option.side === 'SELL' ? 'Collateral' : 'Stake'} {investment}{' '}
+                  {option.collateralSymbol} · {numContracts.toFixed(4)} contracts
                 </p>
               </div>
               <button

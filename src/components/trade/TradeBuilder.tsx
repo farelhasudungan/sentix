@@ -65,6 +65,7 @@ export function TradeBuilder({
     return optionsForExpiry
       .filter(
         (o) =>
+          o.side === selectedOption.side &&
           o.structure === selectedOption.structure &&
           (selectedOption.structure === 'Butterfly' ||
           selectedOption.structure === 'Condor'

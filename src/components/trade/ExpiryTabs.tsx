@@ -28,23 +28,35 @@ export function ExpiryTabs({
     );
   }
 
+  const useScrollStrip = expiries.length > 3;
+
   return (
     <div
-      className="grid gap-1.5"
-      style={{
-        gridTemplateColumns: `repeat(${Math.min(expiries.length, 3)}, minmax(0, 1fr))`,
-      }}
+      className={
+        useScrollStrip
+          ? 'flex items-stretch gap-1.5 overflow-x-auto sx-no-scrollbar pb-0.5'
+          : 'grid gap-1.5'
+      }
+      style={
+        useScrollStrip
+          ? undefined
+          : {
+              gridTemplateColumns: `repeat(${Math.min(expiries.length, 3)}, minmax(0, 1fr))`,
+            }
+      }
     >
-      {expiries.slice(0, 3).map((exp) => {
+      {expiries.map((exp) => {
         const active = selectedExpiry === exp.timestamp;
-        const { title, subtitle } = formatExpiryTabTitle(exp.timestamp);
+        const { title, subtitle, isHourly } = formatExpiryTabTitle(exp.timestamp);
 
         return (
           <button
             key={exp.timestamp}
             type="button"
             onClick={() => onSelectExpiry(exp.timestamp)}
-            className={`text-left px-2 sm:px-3 py-2 rounded-[8px] border transition-all cursor-pointer min-w-0 ${
+            className={`text-left px-2.5 sm:px-3 py-2 rounded-[8px] border transition-all cursor-pointer ${
+              useScrollStrip ? 'min-w-[104px] sm:min-w-[112px] shrink-0' : 'min-w-0'
+            } ${
               active
                 ? 'bg-[var(--surface)] border-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]'
                 : 'bg-[var(--surface-2)]/60 border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)]'
@@ -58,7 +70,19 @@ export function ExpiryTabs({
               >
                 {title}
               </span>
-              {active && <span className="w-1.5 h-1.5 rounded-[1px] bg-[var(--accent)] shrink-0" />}
+              {isHourly ? (
+                <span className="sx-mono text-[9px] px-1 py-px rounded-[3px] bg-[var(--warning-soft)] text-[var(--warning-ink)] font-semibold shrink-0">
+                  1H
+                </span>
+              ) : (
+                <span
+                  className={`sx-mono text-[9.5px] shrink-0 ${
+                    active ? 'text-[var(--accent-text)] font-semibold' : 'text-[var(--ink-3)]'
+                  }`}
+                >
+                  {exp.count}
+                </span>
+              )}
             </div>
             <div className="sx-mono text-[10px] text-[var(--ink-3)] truncate mt-0.5">
               <span className="sm:hidden">{subtitle.split('·')[0]?.trim()}</span>

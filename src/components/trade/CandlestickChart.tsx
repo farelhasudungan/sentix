@@ -162,6 +162,7 @@ export function CandlestickChart({
 
     const sortedStrikes = [...selectedOption.strikes].sort((a, b) => a - b);
     const isCall = selectedOption.type === 'CALL';
+    const isSell = selectedOption.side === 'SELL';
 
     if (sortedStrikes.length === 1) {
       const y = series.priceToCoordinate(sortedStrikes[0]);
@@ -169,20 +170,24 @@ export function CandlestickChart({
         setProfitBand(null);
         return;
       }
-      if (isCall) {
-        const clamped = Math.max(0, Math.min(h, y));
+      const clamped = Math.max(0, Math.min(h, y));
+      const profitAbove = isSell ? !isCall : isCall;
+      if (profitAbove) {
         setProfitBand({
           top: 0,
           height: clamped,
-          label: `▲ Profit above $${fmtStrike(sortedStrikes[0])}`,
+          label: isSell
+            ? `Keep premium ≥ $${fmtStrike(sortedStrikes[0])}`
+            : `▲ Profit above $${fmtStrike(sortedStrikes[0])}`,
           isRange: false,
         });
       } else {
-        const clamped = Math.max(0, Math.min(h, y));
         setProfitBand({
           top: clamped,
           height: Math.max(0, h - clamped),
-          label: `▼ Profit below $${fmtStrike(sortedStrikes[0])}`,
+          label: isSell
+            ? `Keep premium ≤ $${fmtStrike(sortedStrikes[0])}`
+            : `▼ Profit below $${fmtStrike(sortedStrikes[0])}`,
           isRange: false,
         });
       }
@@ -683,7 +688,9 @@ export function CandlestickChart({
           {expiryMeta && expiryTimestamp && (
             <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-[6px] border border-[var(--warning-border)] bg-[var(--warning-soft)]">
               <span className="sx-mono text-[10.5px] font-medium text-[var(--warning-ink)]">
-                Closes {expiryMeta.title.toLowerCase()} {expiryMeta.subtitle.split('·')[1]?.trim()}
+                {expiryMeta.isHourly
+                  ? `Closes ${expiryMeta.subtitle}`
+                  : `Closes ${expiryMeta.title.toLowerCase()} ${expiryMeta.subtitle.split('·')[1]?.trim()}`}
               </span>
               <span className="text-[var(--warning-ink)]/40">·</span>
               <CountdownTimer

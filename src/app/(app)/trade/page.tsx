@@ -3,7 +3,7 @@
 import React, { useState, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, ExternalLink, X } from 'lucide-react';
-import { SUPPORTED_ASSETS } from '@/lib/assets';
+import { DEFAULT_ASSETS } from '@/lib/assets';
 import { useQuotes } from '@/hooks/useQuotes';
 import { useEnrichedPositions } from '@/hooks/useEnrichedPositions';
 import { AssetTickerBar } from '@/components/trade/AssetTickerBar';
@@ -37,15 +37,19 @@ function TradeTerminalContent() {
     searchParams.get('filter') ||
     ''
   ).toUpperCase();
-  const urlAsset = (SUPPORTED_ASSETS as readonly string[]).includes(paramAssetRaw)
-    ? paramAssetRaw
-    : null;
+  const urlAsset = /^[A-Z0-9]{1,12}$/.test(paramAssetRaw) ? paramAssetRaw : null;
   const urlSignature = searchParams.get('signature');
 
   const [manualAsset, setManualAsset] = useState<string | null>(null);
   const [manualExpiry, setManualExpiry] = useState<number | null>(null);
-  const [manualSignature, setManualSignature] = useState<string | null | 'CLEARED'>(null);
+  const [manualSelection, setManualSelection] = useState<{
+    signature: string;
+    key: string;
+  } | null | 'CLEARED'>(null);
   const [interval, setInterval] = useState<CandleInterval>('15m');
+
+  const getOptionMatchKey = (o: Option) =>
+    `${o.asset}|${o.expiryTimestamp}|${o.side}|${o.structure}|${o.type}|${o.strikes.join(',')}|${o.collateralAddress.toLowerCase()}`;
 
   const [toast, setToast] = useState<{
     hash: string;
@@ -54,7 +58,12 @@ function TradeTerminalContent() {
     amount: number;
   } | null>(null);
 
-  const selectedAsset = manualAsset ?? urlAsset ?? 'BTC';
+  const availableAssets = useMemo(
+    () => (quotesPayload?.assets?.length ? quotesPayload.assets : [...DEFAULT_ASSETS]),
+    [quotesPayload]
+  );
+
+  const selectedAsset = manualAsset ?? urlAsset ?? availableAssets[0] ?? 'BTC';
 
   const options = useMemo(() => quotesPayload?.options ?? [], [quotesPayload]);
   const marketData = useMemo(() => quotesPayload?.marketData ?? {}, [quotesPayload]);
@@ -102,9 +111,22 @@ function TradeTerminalContent() {
   }, [assetOptions, selectedExpiry]);
 
   const selectedOption = useMemo(() => {
-    if (manualSignature === 'CLEARED') return null;
+    if (manualSelection === 'CLEARED') return null;
 
-    const targetSig = manualSignature ?? (!manualAsset ? urlSignature : null);
+    if (manualSelection) {
+      const exactMatch =
+        optionsForExpiry.find((o) => o.raw.signature === manualSelection.signature) ??
+        assetOptions.find((o) => o.raw.signature === manualSelection.signature);
+      if (exactMatch) return exactMatch;
+
+      // Preserve selection seamlessly across 20s quote refreshes when maker re-signs with a new nonce
+      const keyMatch =
+        optionsForExpiry.find((o) => getOptionMatchKey(o) === manualSelection.key) ??
+        assetOptions.find((o) => getOptionMatchKey(o) === manualSelection.key);
+      if (keyMatch) return keyMatch;
+    }
+
+    const targetSig = !manualAsset && !manualSelection ? urlSignature : null;
     if (targetSig) {
       const match =
         optionsForExpiry.find((o) => o.raw.signature === targetSig) ??
@@ -113,28 +135,32 @@ function TradeTerminalContent() {
     }
 
     if (optionsForExpiry.length === 0) return null;
+    const buys = optionsForExpiry.filter((o) => o.side === 'BUY');
+    const pool = buys.length > 0 ? buys : optionsForExpiry;
     return (
-      optionsForExpiry.find(
+      pool.find(
         (o) => o.structure === 'Vanilla' && o.type === 'CALL' && o.strike >= spotPrice
       ) ??
-      optionsForExpiry.find(
+      pool.find((o) => o.structure === 'Binary') ??
+      pool.find(
         (o) => o.structure === 'Spread' && o.type === 'CALL' && o.strike >= spotPrice * 0.99
       ) ??
-      optionsForExpiry[0]
+      pool.find((o) => o.structure === 'Condor' || o.structure === 'Butterfly') ??
+      pool[0]
     );
-  }, [manualSignature, manualAsset, urlSignature, optionsForExpiry, assetOptions, spotPrice]);
+  }, [manualSelection, manualAsset, urlSignature, optionsForExpiry, assetOptions, spotPrice]);
 
   const handleSelectAsset = (nextAsset: string) => {
     setManualAsset(nextAsset);
     setManualExpiry(null);
-    setManualSignature(null);
+    setManualSelection(null);
   };
 
   const handleSelectExpiry = (ts: number) => {
     setManualExpiry(ts);
-    setManualSignature(null);
+    setManualSelection(null);
     const hoursLeft = (ts * 1000 - Date.now()) / 3600000;
-    setInterval(hoursLeft <= 26 ? '15m' : '30m');
+    setInterval(hoursLeft <= 4 ? '5m' : hoursLeft <= 26 ? '15m' : hoursLeft <= 96 ? '1h' : '4h');
   };
 
   const handleTradeSuccess = (txHash: string, opt: Option, amount: number) => {
@@ -149,13 +175,14 @@ function TradeTerminalContent() {
       {/* Main Terminal Grid: Mobile stacks Chart → Builder → Positions; Desktop locks 2-col */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_500px] lg:grid-rows-[minmax(0,1fr)_210px] min-h-0 lg:overflow-hidden">
         {/* Top-Left: Asset Ticker Bar + Live Candlestick Chart */}
-        <div className="flex flex-col min-h-0 min-w-0 lg:col-start-1 lg:row-start-1 lg:overflow-hidden bg-[var(--surface)]">
+        <div className="flex flex-col min-h-0 min-w-0 lg:col-start-1 lg:row-start-1 bg-[var(--surface)]">
           <AssetTickerBar
-            assets={SUPPORTED_ASSETS}
+            assets={availableAssets}
             selectedAsset={selectedAsset}
             onSelectAsset={handleSelectAsset}
             marketData={marketData}
             optionCounts={optionCounts}
+            assetStats={quotesPayload?.assetStats}
           />
 
           <CandlestickChart
@@ -179,7 +206,9 @@ function TradeTerminalContent() {
             optionsForExpiry={optionsForExpiry}
             selectedOption={selectedOption}
             onSelectOption={(opt) =>
-              setManualSignature(opt ? opt.raw.signature : 'CLEARED')
+              setManualSelection(
+                opt ? { signature: opt.raw.signature, key: getOptionMatchKey(opt) } : 'CLEARED'
+              )
             }
             onTradeSuccess={handleTradeSuccess}
             isLoading={quotesLoading}
