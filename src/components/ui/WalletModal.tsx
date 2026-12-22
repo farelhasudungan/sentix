@@ -1,14 +1,14 @@
 'use client';
 
 import React from 'react';
-import { X, Wallet } from 'lucide-react';
+import { X, Wallet, ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { useConnectors, useConnect } from 'wagmi';
 import { useWalletModal } from '@/context/WalletModalContext';
 
 export function WalletModal() {
   const { isWalletModalOpen, closeWalletModal } = useWalletModal();
   const connectors = useConnectors();
-  const { connect } = useConnect();
+  const { connect, isPending } = useConnect();
 
   const handleConnectorSelect = (connector: ReturnType<typeof useConnectors>[number]) => {
     connect({ connector });
@@ -18,41 +18,67 @@ export function WalletModal() {
   if (!isWalletModalOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
-      <div className="backdrop-blur-xl border border-white/10 rounded-2xl p-6 max-w-sm w-full" style={{ background: 'rgba(20,20,20,0.95)', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5), inset 0 1px 0 0 rgba(255,255,255,0.1)' }}>
-        <div className="flex justify-between items-center mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(to bottom right, #fbbf24, #f59e0b)', boxShadow: '0 4px 14px rgba(251,191,36,0.3)' }}>
-              <Wallet className="w-5 h-5 text-black" />
-            </div>
-            <h2 className="font-bold text-white text-lg">Connect Wallet</h2>
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm"
+      onClick={closeWalletModal}
+    >
+      <div
+        className="w-full max-w-sm bg-[var(--surface)] border border-[var(--line-strong)] rounded-[12px] overflow-hidden"
+        style={{ boxShadow: 'var(--modal-shadow)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--line)]">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2 h-2 bg-[var(--accent)] rounded-[1px]" />
+            <h2 className="text-[15px] font-semibold text-[var(--ink)] tracking-tight">
+              Connect wallet
+            </h2>
           </div>
-          <button 
-            onClick={closeWalletModal} 
-            className="p-2 text-gray-500 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+          <button
+            type="button"
+            onClick={closeWalletModal}
+            aria-label="Close wallet modal"
+            className="w-7 h-7 rounded-[6px] text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] flex items-center justify-center transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-gray-400 text-sm mb-6">Choose your preferred wallet to connect to Sentix</p>
-        <div className="flex flex-col gap-3">
-          {connectors.map((connector) => (
-            <button
-              key={connector.uid}
-              onClick={() => handleConnectorSelect(connector)}
-              className="border border-white/10 text-white py-4 px-5 rounded-xl flex items-center justify-between transition-all group"
-              style={{ background: 'rgba(255,255,255,0.03)' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.borderColor = 'rgba(251,191,36,0.3)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.03)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; }}
-            >
-              <span className="font-medium">{connector.name}</span>
-              <Wallet className="w-5 h-5 text-gray-500 group-hover:text-amber-400 transition-colors" />
-            </button>
-          ))}
+
+        <div className="p-5">
+          <p className="text-[13px] text-[var(--ink-2)] mb-4 leading-relaxed">
+            Connect an EVM wallet on Base to trade options, inspect live positions, and track portfolio performance.
+          </p>
+
+          <div className="flex flex-col gap-2">
+            {connectors.map((connector) => (
+              <button
+                key={connector.uid}
+                type="button"
+                disabled={isPending}
+                onClick={() => handleConnectorSelect(connector)}
+                className="w-full flex items-center justify-between px-4 py-3 rounded-[8px] border border-[var(--line)] bg-[var(--surface-2)] hover:bg-[var(--surface-3)] hover:border-[var(--line-strong)] text-left transition-all group cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-[6px] bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ink)]">
+                    <Wallet className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-[13px] font-medium text-[var(--ink)]">
+                      {connector.name}
+                    </div>
+                    <div className="sx-eyebrow text-[9px] mt-0.5">Base Network · EIP-1193</div>
+                  </div>
+                </div>
+                <ArrowUpRight className="w-4 h-4 text-[var(--ink-3)] group-hover:text-[var(--accent)] transition-colors" />
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 pt-4 border-t border-[var(--line)] flex items-center gap-2 text-[11px] text-[var(--ink-3)]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+            <span>Non-custodial execution directly through Thetanuts OptionBook on Base.</span>
+          </div>
         </div>
-        <p className="text-center text-gray-600 text-xs mt-6">
-          By connecting, you agree to our Terms of Service
-        </p>
       </div>
     </div>
   );
