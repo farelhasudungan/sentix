@@ -1,0 +1,422 @@
+'use client';
+
+import React, { useMemo, useState, useId } from 'react';
+import { Maximize2, X } from 'lucide-react';
+import type { Option } from '@/types';
+import { getBreakEvens, payoutAtPrice } from '@/lib/api/payouts';
+import { fmtPrice, fmtSignedUsd, fmtStrike, fmtUsd } from '@/lib/format';
+
+interface PayoffSimulatorProps {
+  option: Option;
+  investment: number;
+}
+
+function PayoffSvg({
+  option,
+  investment,
+  targetPrice,
+  onTargetChange,
+  large = false,
+}: {
+  option: Option;
+  investment: number;
+  targetPrice: number;
+  onTargetChange: (price: number) => void;
+  large?: boolean;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const isCall = option.type === 'CALL';
+  const numContracts =
+    option.pricePerContract > 0 ? investment / option.pricePerContract : 0;
+
+  const { lo, hi, pts, maxPnl, minPnl, breakEvens } = useMemo(() => {
+    const anchors = [option.currentPrice, ...option.strikes].filter((n) => n > 0);
+    const minAnchor = Math.min(...anchors);
+    const maxAnchor = Math.max(...anchors);
+    const spread = Math.max(maxAnchor - minAnchor, option.currentPrice * 0.08);
+    const loBound = Math.max(0, minAnchor - spread * 1.15);
+    const hiBound = maxAnchor + spread * 1.15;
+
+    const steps = 90;
+    const points = Array.from({ length: steps + 1 }, (_, i) => {
+      const price = loBound + ((hiBound - loBound) * i) / steps;
+      const payout = payoutAtPrice(option.raw.order.strikes, isCall, numContracts, price);
+      return { price, pnl: payout - investment };
+    });
+
+    const pnls = points.map((p) => p.pnl);
+    const be = getBreakEvens(
+      option.raw.order.strikes,
+      isCall,
+      option.pricePerContract,
+      option.currentPrice
+    );
+
+    const maxComputed = Math.max(...pnls, investment * 0.5, 1);
+    const minComputed = Math.min(...pnls, -investment, -maxComputed * 0.26, -1);
+
+    return {
+      lo: loBound,
+      hi: hiBound,
+      pts: points,
+      maxPnl: maxComputed,
+      minPnl: minComputed,
+      breakEvens: be,
+    };
+  }, [option, isCall, numContracts, investment]);
+
+  const W = large ? 620 : 420;
+  const H = large ? 220 : 128;
+  const padL = 44;
+  const padR = 14;
+  const padT = 18;
+  const padB = 20;
+
+  const spanX = hi - lo || 1;
+  const spanY = maxPnl - minPnl || 1;
+  const x = (price: number) => padL + ((price - lo) / spanX) * (W - padL - padR);
+  const y = (pnl: number) => padT + (1 - (pnl - minPnl) / spanY) * (H - padT - padB);
+  const clampX = (px: number) => Math.max(padL, Math.min(W - padR, px));
+
+  const zeroY = y(0);
+  const clampedTarget = Math.max(lo, Math.min(hi, targetPrice));
+  const targetPayout = payoutAtPrice(
+    option.raw.order.strikes,
+    isCall,
+    numContracts,
+    clampedTarget
+  );
+  const targetPnl = targetPayout - investment;
+  const targetX = clampX(x(clampedTarget));
+  const targetY = y(targetPnl);
+
+  // Split curve segments into positive (green) & negative (red) paths
+  const fullPath = pts
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.price).toFixed(1)} ${y(p.pnl).toFixed(1)}`)
+    .join(' ');
+  const areaPath = `${fullPath} L${x(hi).toFixed(1)} ${zeroY.toFixed(1)} L${x(lo).toFixed(1)} ${zeroY.toFixed(1)} Z`;
+
+  const spotX = clampX(x(option.currentPrice));
+
+  return (
+    <div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full h-auto select-none"
+        role="img"
+        aria-label="Payoff at expiry curve"
+      >
+        <defs>
+          {/* Halftone Dot-Matrix Pattern for Positive Profit Fill */}
+          <pattern
+            id={`dots-${uid}`}
+            width="5"
+            height="5"
+            patternUnits="userSpaceOnUse"
+          >
+            <circle cx="1.5" cy="1.5" r="0.95" fill="#00c85a" fillOpacity="0.45" />
+          </pattern>
+
+          <clipPath id={`clip-pos-${uid}`}>
+            <rect x={padL} y={padT - 4} width={W - padL - padR} height={Math.max(0, zeroY - padT + 4)} />
+          </clipPath>
+          <clipPath id={`clip-neg-${uid}`}>
+            <rect x={padL} y={zeroY} width={W - padL - padR} height={Math.max(0, H - padB - zeroY + 4)} />
+          </clipPath>
+        </defs>
+
+        {/* Zero line */}
+        <line
+          x1={padL}
+          y1={zeroY}
+          x2={W - padR}
+          y2={zeroY}
+          stroke="var(--line-strong)"
+          strokeWidth="1"
+          strokeDasharray="3 3"
+        />
+
+        {/* Positive halftone fill & negative tint fill */}
+        <path d={areaPath} fill={`url(#dots-${uid})`} clipPath={`url(#clip-pos-${uid})`} />
+        <path d={areaPath} fill="var(--negative)" fillOpacity="0.09" clipPath={`url(#clip-neg-${uid})`} />
+
+        {/* Colored curve lines */}
+        <path
+          d={fullPath}
+          fill="none"
+          stroke="var(--positive)"
+          strokeWidth="2"
+          clipPath={`url(#clip-pos-${uid})`}
+        />
+        <path
+          d={fullPath}
+          fill="none"
+          stroke="var(--negative)"
+          strokeWidth="2"
+          clipPath={`url(#clip-neg-${uid})`}
+        />
+
+        {/* Spot vertical dashed marker */}
+        <line
+          x1={spotX}
+          y1={padT}
+          x2={spotX}
+          y2={H - padB}
+          stroke="var(--ink-3)"
+          strokeOpacity="0.45"
+          strokeWidth="1"
+          strokeDasharray="2 3"
+        />
+
+        {/* Break-even dots */}
+        {breakEvens.map((be, idx) => {
+          const bx = clampX(x(be));
+          return (
+            <circle
+              key={idx}
+              cx={bx}
+              cy={zeroY}
+              r="3"
+              fill="var(--surface)"
+              stroke="var(--accent)"
+              strokeWidth="1.75"
+            />
+          );
+        })}
+
+        {/* Active target vertical guide + dot */}
+        <line
+          x1={targetX}
+          y1={padT}
+          x2={targetX}
+          y2={H - padB}
+          stroke="var(--accent)"
+          strokeOpacity="0.55"
+          strokeWidth="1"
+        />
+        <circle
+          cx={targetX}
+          cy={targetY}
+          r="4.5"
+          fill={targetPnl >= 0 ? 'var(--positive)' : 'var(--negative)'}
+          stroke="var(--surface)"
+          strokeWidth="2"
+        />
+
+        {/* Left Y axis labels */}
+        <text
+          x={padL - 6}
+          y={padT + 4}
+          fill="var(--positive-ink)"
+          fontSize="9.5"
+          fontFamily="var(--font-geist-mono), monospace"
+          textAnchor="end"
+        >
+          +{fmtUsd(maxPnl, 0)}
+        </text>
+        {Math.abs(zeroY - (H - padB)) >= 14 && Math.abs(zeroY - (padT + 4)) >= 14 && (
+          <text
+            x={padL - 6}
+            y={zeroY + 3}
+            fill="var(--ink-3)"
+            fontSize="9.5"
+            fontFamily="var(--font-geist-mono), monospace"
+            textAnchor="end"
+          >
+            $0
+          </text>
+        )}
+        <text
+          x={padL - 6}
+          y={H - padB + 2}
+          fill="var(--negative-ink)"
+          fontSize="9.5"
+          fontFamily="var(--font-geist-mono), monospace"
+          textAnchor="end"
+        >
+          -{fmtUsd(investment, 0)}
+        </text>
+
+        {/* Bottom X labels */}
+        <text
+          x={padL}
+          y={H - 4}
+          fill="var(--ink-3)"
+          fontSize="9.5"
+          fontFamily="var(--font-geist-mono), monospace"
+        >
+          ${fmtStrike(lo)}
+        </text>
+        <text
+          x={spotX}
+          y={H - 4}
+          fill="var(--ink-2)"
+          fontSize="9.5"
+          fontFamily="var(--font-geist-mono), monospace"
+          textAnchor="middle"
+        >
+          now
+        </text>
+        <text
+          x={W - padR}
+          y={H - 4}
+          fill="var(--ink-3)"
+          fontSize="9.5"
+          fontFamily="var(--font-geist-mono), monospace"
+          textAnchor="end"
+        >
+          ${fmtStrike(hi)}
+        </text>
+      </svg>
+
+      {/* Interactive Settlement Price Slider */}
+      <div className="mt-1.5 flex items-center gap-2.5">
+        <span className="sx-mono text-[10px] text-[var(--ink-3)] shrink-0">
+          ${fmtStrike(lo)}
+        </span>
+        <input
+          type="range"
+          min={lo}
+          max={hi}
+          step={(hi - lo) / 200}
+          value={clampedTarget}
+          onChange={(e) => onTargetChange(parseFloat(e.target.value))}
+          aria-label="Simulated expiry price"
+          className="sx-range flex-1 h-1.5 rounded-full bg-[var(--surface-3)]"
+        />
+        <span className="sx-mono text-[10px] text-[var(--ink-3)] shrink-0">
+          ${fmtStrike(hi)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function PayoffSimulator({ option, investment }: PayoffSimulatorProps) {
+  const [targetPrice, setTargetPrice] = useState<number>(option.breakEven || option.currentPrice);
+  const [priceInput, setPriceInput] = useState<string>(
+    (option.breakEven || option.currentPrice).toFixed(option.currentPrice >= 100 ? 2 : 3)
+  );
+  const [expanded, setExpanded] = useState(false);
+
+  const handleSliderChange = (next: number) => {
+    setTargetPrice(next);
+    setPriceInput(next.toFixed(option.currentPrice >= 100 ? 2 : 3));
+  };
+
+  const numContracts =
+    option.pricePerContract > 0 ? investment / option.pricePerContract : 0;
+  const simulatedPayout = payoutAtPrice(
+    option.raw.order.strikes,
+    option.type === 'CALL',
+    numContracts,
+    targetPrice
+  );
+  const simulatedPnl = simulatedPayout - investment;
+  const isNearZero = Math.abs(simulatedPnl) < 0.05;
+
+  const outcomeSummary = (
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--ink-2)]">
+        <span>If {option.asset} closes at</span>
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded-[5px] border border-[var(--line-strong)] bg-[var(--surface)] focus-within:border-[var(--accent)]">
+          <span className="sx-mono text-[11px] text-[var(--ink-3)] mr-0.5">$</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            value={priceInput}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val === '' || /^[0-9]*\.?[0-9]*$/.test(val)) {
+                setPriceInput(val);
+                const parsed = parseFloat(val);
+                if (!isNaN(parsed) && parsed > 0) setTargetPrice(parsed);
+              }
+            }}
+            className="w-[72px] bg-transparent sx-mono text-[11.5px] font-semibold text-[var(--ink)] outline-none"
+          />
+        </span>
+        {isNearZero ? (
+          <span className="font-medium text-[var(--ink)]">you break even</span>
+        ) : (
+          <span
+            className={`sx-mono font-semibold ${
+              simulatedPnl > 0 ? 'text-[var(--positive-ink)]' : 'text-[var(--negative-ink)]'
+            }`}
+          >
+            {fmtSignedUsd(simulatedPnl)}
+          </span>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        title="Enlarge payoff simulator"
+        className="w-6 h-6 rounded-[5px] text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--surface-3)] flex items-center justify-center transition-colors cursor-pointer"
+      >
+        <Maximize2 className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+
+  return (
+    <>
+      <div className="rounded-[8px] border border-[var(--line)] bg-[var(--surface-2)]/55 p-3">
+        {outcomeSummary}
+        <PayoffSvg
+          option={option}
+          investment={investment}
+          targetPrice={targetPrice}
+          onTargetChange={handleSliderChange}
+        />
+      </div>
+
+      {/* Enlarged Payoff Modal */}
+      {expanded && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm"
+          onClick={() => setExpanded(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-[var(--surface)] border border-[var(--line-strong)] rounded-[12px] overflow-hidden"
+            style={{ boxShadow: 'var(--modal-shadow)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--line)]">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-[1px] bg-[var(--accent)]" />
+                  <h3 className="text-[14px] font-semibold text-[var(--ink)]">
+                    Payoff at expiry — {option.asset} {option.type} ({option.structure})
+                  </h3>
+                </div>
+                <p className="sx-mono text-[11px] text-[var(--ink-3)] mt-0.5">
+                  Spot ${fmtPrice(option.currentPrice)} · Stake {fmtUsd(investment)} USDC ·{' '}
+                  {numContracts.toFixed(4)} contracts
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                className="w-7 h-7 rounded-[6px] text-[var(--ink-3)] hover:text-[var(--ink)] hover:bg-[var(--surface-2)] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5">
+              {outcomeSummary}
+              <PayoffSvg
+                option={option}
+                investment={investment}
+                targetPrice={targetPrice}
+                onTargetChange={handleSliderChange}
+                large
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
