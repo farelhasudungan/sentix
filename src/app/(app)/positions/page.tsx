@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   RefreshCw,
   Download,
@@ -13,7 +12,9 @@ import {
 import { useAccount } from 'wagmi';
 import { useWalletModal } from '@/context/WalletModalContext';
 import { useEnrichedPositions } from '@/hooks/useEnrichedPositions';
-import { COIN_ICONS, SUPPORTED_ASSETS } from '@/lib/assets';
+import { useQuotes } from '@/hooks/useQuotes';
+import { DEFAULT_ASSETS } from '@/lib/assets';
+import { AssetIcon } from '@/components/ui/AssetIcon';
 import { CountdownTimer } from '@/components/ui/CountdownTimer';
 import { PixelLoader } from '@/components/ui/PixelLoader';
 import { PositionDetailDrawer } from '@/components/positions/PositionDetailDrawer';
@@ -31,6 +32,7 @@ type StatusTab = 'all' | 'open' | 'expiring' | 'won' | 'lost';
 export default function PositionsPage() {
   const { isConnected } = useAccount();
   const { openWalletModal } = useWalletModal();
+  const { data: quotesData } = useQuotes();
 
   const {
     allPositions,
@@ -55,6 +57,14 @@ export default function PositionsPage() {
     const id = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 60000);
     return () => clearInterval(id);
   }, []);
+
+  const filterAssets = useMemo(() => {
+    const set = new Set<string>(quotesData?.assets?.length ? quotesData.assets : DEFAULT_ASSETS);
+    for (const p of allPositions) {
+      if (p.asset) set.add(p.asset.toUpperCase());
+    }
+    return Array.from(set);
+  }, [quotesData?.assets, allPositions]);
 
   const expiringSoonCount = useMemo(() => {
     return openPositions.filter(
@@ -253,7 +263,7 @@ export default function PositionsPage() {
 
         <div className="flex flex-wrap items-center gap-2 max-w-full">
           <div className="sx-segmented overflow-x-auto max-w-full sx-no-scrollbar">
-            {['ALL', ...SUPPORTED_ASSETS].map((asset) => (
+            {['ALL', ...filterAssets].map((asset) => (
               <button
                 key={asset}
                 type="button"
@@ -328,15 +338,7 @@ export default function PositionsPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        {COIN_ICONS[pos.asset] && (
-                          <Image
-                            src={COIN_ICONS[pos.asset]}
-                            alt={pos.asset}
-                            width={18}
-                            height={18}
-                            className="object-contain shrink-0"
-                          />
-                        )}
+                        <AssetIcon asset={pos.asset} size={18} />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="text-[13.5px] font-semibold text-[var(--ink)]">
@@ -486,15 +488,7 @@ export default function PositionsPage() {
                     >
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          {COIN_ICONS[pos.asset] && (
-                            <Image
-                              src={COIN_ICONS[pos.asset]}
-                              alt={pos.asset}
-                              width={18}
-                              height={18}
-                              className="object-contain shrink-0"
-                            />
-                          )}
+                          <AssetIcon asset={pos.asset} size={18} />
                           <div>
                             <div className="flex items-center gap-1.5">
                               <span className="font-semibold text-[var(--ink)]">{pos.asset}</span>

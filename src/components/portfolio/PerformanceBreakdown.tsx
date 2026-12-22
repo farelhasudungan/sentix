@@ -1,8 +1,7 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
-import { COIN_ICONS } from '@/lib/assets';
+import { AssetIcon } from '@/components/ui/AssetIcon';
 import { fmtSignedUsd, fmtUsd } from '@/lib/format';
 import type { AssetBreakdown, StructureBreakdown } from '@/hooks/useEnrichedPositions';
 
@@ -44,15 +43,7 @@ export function PerformanceBreakdown({
                 <div key={row.asset} className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px] sm:text-[12.5px]">
                     <div className="flex items-center gap-2 min-w-0">
-                      {COIN_ICONS[row.asset] && (
-                        <Image
-                          src={COIN_ICONS[row.asset]}
-                          alt={row.asset}
-                          width={16}
-                          height={16}
-                          className="object-contain shrink-0"
-                        />
-                      )}
+                      <AssetIcon asset={row.asset} size={16} />
                       <span className="font-semibold text-[var(--ink)]">{row.asset}</span>
                       <span className="sx-mono text-[10.5px] sm:text-[11px] text-[var(--ink-3)] truncate">
                         {row.trades} {row.trades === 1 ? 'trade' : 'trades'} ·{' '}

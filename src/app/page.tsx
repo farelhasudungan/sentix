@@ -11,7 +11,8 @@ import {
   LineChart,
 } from 'lucide-react';
 import { useQuotes } from '@/hooks/useQuotes';
-import { COIN_ICONS, SUPPORTED_ASSETS } from '@/lib/assets';
+import { DEFAULT_ASSETS } from '@/lib/assets';
+import { AssetIcon } from '@/components/ui/AssetIcon';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { StrategyCarousel } from '@/components/landing/StrategyCarousel';
 import { InteractiveChainPreview } from '@/components/landing/InteractiveChainPreview';
@@ -23,6 +24,12 @@ export default function LandingPage() {
   const marketData = quotesPayload?.marketData ?? {};
   const totalLiquidity = quotesPayload?.totalLiquidityUsd ?? 0;
   const optionCount = options.length;
+  const liveAssets = quotesPayload?.assets?.length ? quotesPayload.assets : [...DEFAULT_ASSETS];
+  const featuredAssets = liveAssets.slice(0, 12);
+  const gridColsClass =
+    featuredAssets.length === 6 || featuredAssets.length >= 12
+      ? 'lg:grid-cols-6'
+      : 'lg:grid-cols-5';
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)] flex flex-col">
@@ -112,33 +119,35 @@ export default function LandingPage() {
               <div>
                 <span className="sx-eyebrow block text-[8.5px] sm:text-[9.5px]">Active Quotes</span>
                 <span className="sx-display sx-mono text-[19px] sm:text-[26px] font-semibold text-[var(--ink)] mt-1 block">
-                  {optionCount > 0 ? optionCount : '200+'}
+                  {optionCount > 0 ? optionCount : '300+'}
+                </span>
+              </div>
+              <div>
+                <span className="sx-eyebrow block text-[8.5px] sm:text-[9.5px]">Live Markets</span>
+                <span className="sx-display sx-mono text-[19px] sm:text-[26px] font-semibold text-[var(--accent-text)] mt-1 block">
+                  {liveAssets.length}
                 </span>
               </div>
               <div>
                 <span className="sx-eyebrow block text-[8.5px] sm:text-[9.5px]">USDC Liquidity</span>
-                <span className="sx-display sx-mono text-[19px] sm:text-[26px] font-semibold text-[var(--accent-text)] mt-1 block">
-                  {totalLiquidity > 0
-                    ? `$${(totalLiquidity / 1000).toFixed(0)}k`
-                    : 'Live'}
-                </span>
-              </div>
-              <div>
-                <span className="sx-eyebrow block text-[8.5px] sm:text-[9.5px]">Liq. Risk</span>
                 <span className="sx-display sx-mono text-[19px] sm:text-[26px] font-semibold text-[var(--positive-ink)] mt-1 block">
-                  0%
+                  {totalLiquidity > 0
+                    ? totalLiquidity >= 1_000_000
+                      ? `$${(totalLiquidity / 1_000_000).toFixed(1)}M`
+                      : `$${(totalLiquidity / 1000).toFixed(0)}k`
+                    : 'Live'}
                 </span>
               </div>
             </div>
           </div>
 
           {/* 3D Hover Market Ticker Cards */}
-          <div className="mt-9 sm:mt-12 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
-            {SUPPORTED_ASSETS.map((asset, idx) => {
+          <div className={`mt-9 sm:mt-12 grid grid-cols-2 sm:grid-cols-3 ${gridColsClass} gap-2 sm:gap-2.5`}>
+            {featuredAssets.map((asset, idx) => {
               const spot = marketData[asset];
               const count = options.filter((o) => o.asset === asset).length;
               const isLastOddMobile =
-                SUPPORTED_ASSETS.length % 2 === 1 && idx === SUPPORTED_ASSETS.length - 1;
+                featuredAssets.length % 2 === 1 && idx === featuredAssets.length - 1;
               return (
                 <Link
                   key={asset}
@@ -147,17 +156,9 @@ export default function LandingPage() {
                     isLastOddMobile ? 'col-span-2 sm:col-span-1' : ''
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    {COIN_ICONS[asset] && (
-                      <Image
-                        src={COIN_ICONS[asset]}
-                        alt={asset}
-                        width={20}
-                        height={20}
-                        className="object-contain"
-                      />
-                    )}
-                    <div>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <AssetIcon asset={asset} size={20} />
+                    <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[12.5px] font-semibold text-[var(--ink)] group-hover:text-[var(--accent-text)] transition-colors">
                           {asset}
@@ -168,12 +169,12 @@ export default function LandingPage() {
                           </span>
                         )}
                       </div>
-                      <div className="sx-mono text-[11.5px] text-[var(--ink-2)]">
+                      <div className="sx-mono text-[11.5px] text-[var(--ink-2)] truncate">
                         {spot ? `$${fmtPrice(spot)}` : 'Live quote'}
                       </div>
                     </div>
                   </div>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-[var(--ink-3)] group-hover:text-[var(--accent)] transition-colors" />
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[var(--ink-3)] group-hover:text-[var(--accent)] transition-colors shrink-0" />
                 </Link>
               );
             })}

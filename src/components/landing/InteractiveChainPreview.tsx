@@ -2,11 +2,12 @@
 
 import React, { useMemo, useState, useId } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
-import { COIN_ICONS, SUPPORTED_ASSETS } from '@/lib/assets';
+import { DEFAULT_ASSETS, PRIORITY_ASSET_ORDER } from '@/lib/assets';
+import { AssetIcon } from '@/components/ui/AssetIcon';
 import { payoutAtPrice } from '@/lib/api/payouts';
 import {
+  fmtMultiple,
   fmtPrice,
   fmtStrike,
   fmtUsd,
@@ -28,13 +29,44 @@ export function InteractiveChainPreview({
   const [selectedSig, setSelectedSig] = useState<string | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
-  const spot = marketData[asset] || (asset === 'ETH' ? 1480 : 45000);
+  const previewAssets = useMemo(() => {
+    const activeSet = new Set<string>();
+    for (const o of options) {
+      if (o.side === 'BUY') activeSet.add(o.asset);
+    }
+    if (activeSet.size === 0) {
+      return [...DEFAULT_ASSETS];
+    }
+    const priority = PRIORITY_ASSET_ORDER as readonly string[];
+    return Array.from(activeSet).sort((a, b) => {
+      const ai = priority.indexOf(a);
+      const bi = priority.indexOf(b);
+      if (ai !== -1 && bi !== -1) return ai - bi;
+      if (ai !== -1) return -1;
+      if (bi !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [options]);
+
+  const activeAsset = previewAssets.includes(asset) ? asset : previewAssets[0] ?? 'BTC';
+  const spot = marketData[activeAsset] || (activeAsset === 'ETH' ? 1480 : 45000);
+
+  const assetBuyOptions = useMemo(() => {
+    return options.filter((o) => o.asset === activeAsset && o.side === 'BUY');
+  }, [options, activeAsset]);
 
   const assetVanillas = useMemo(() => {
-    return options
-      .filter((o) => o.asset === asset && o.structure === 'Vanilla')
+    return assetBuyOptions
+      .filter((o) => o.structure === 'Vanilla')
       .sort((a, b) => b.strike - a.strike);
-  }, [options, asset]);
+  }, [assetBuyOptions]);
+
+  const fallbackMulti = useMemo(() => {
+    if (assetVanillas.length > 0) return [];
+    return assetBuyOptions
+      .sort((a, b) => (a.strikes[0] ?? a.strike) - (b.strikes[0] ?? b.strike))
+      .slice(0, 6);
+  }, [assetBuyOptions, assetVanillas.length]);
 
   const ladderRows = useMemo(() => {
     const byStrike = new Map<number, { strike: number; call?: Option; put?: Option }>();
@@ -52,15 +84,16 @@ export function InteractiveChainPreview({
 
   const activeOption = useMemo(() => {
     if (selectedSig) {
-      const found = assetVanillas.find((o) => o.raw.signature === selectedSig);
+      const found = assetBuyOptions.find((o) => o.raw.signature === selectedSig);
       if (found) return found;
     }
     return (
       assetVanillas.find((o) => o.type === 'CALL' && o.strike >= spot) ??
       assetVanillas[0] ??
+      assetBuyOptions[0] ??
       null
     );
-  }, [assetVanillas, selectedSig, spot]);
+  }, [assetBuyOptions, assetVanillas, selectedSig, spot]);
 
   const stake = 25;
   const contracts =
@@ -140,7 +173,7 @@ export function InteractiveChainPreview({
 
           {/* Live Asset Switcher inside Console */}
           <div className="flex items-center gap-1 overflow-x-auto sx-no-scrollbar max-w-full">
-            {SUPPORTED_ASSETS.map((a) => (
+            {previewAssets.map((a) => (
               <button
                 key={a}
                 type="button"
@@ -149,14 +182,12 @@ export function InteractiveChainPreview({
                   setSelectedSig(null);
                 }}
                 className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer shrink-0 ${
-                  asset === a
+                  activeAsset === a
                     ? 'bg-[var(--surface)] border border-[var(--accent)] text-[var(--ink)]'
                     : 'text-[var(--ink-3)] hover:text-[var(--ink)]'
                 }`}
               >
-                {COIN_ICONS[a] && (
-                  <Image src={COIN_ICONS[a]} alt={a} width={13} height={13} className="object-contain" />
-                )}
+                <AssetIcon asset={a} size={13} />
                 <span>{a}</span>
               </button>
             ))}
@@ -171,7 +202,7 @@ export function InteractiveChainPreview({
               <div>
                 <span className="sx-eyebrow">Click Any Contract Cell</span>
                 <div className="text-[15px] font-semibold text-[var(--ink)] mt-0.5">
-                  {asset} Options Chain
+                  {activeAsset} Options Chain
                 </div>
               </div>
               <span className="sx-mono text-[11px] text-[var(--positive-ink)] inline-flex items-center gap-1.5">
@@ -180,9 +211,36 @@ export function InteractiveChainPreview({
               </span>
             </div>
 
-            {ladderRows.above.length === 0 && ladderRows.below.length === 0 ? (
+            {ladderRows.above.length === 0 &&
+            ladderRows.below.length === 0 &&
+            fallbackMulti.length === 0 ? (
               <div className="py-12 text-center sx-mono text-[12px] text-[var(--ink-3)]">
-                Syncing live {asset} OptionBook strikes...
+                Syncing live {activeAsset} OptionBook strikes...
+              </div>
+            ) : ladderRows.above.length === 0 && ladderRows.below.length === 0 ? (
+              <div className="space-y-1.5">
+                {fallbackMulti.map((opt) => {
+                  const sel = activeOption?.raw.signature === opt.raw.signature;
+                  return (
+                    <button
+                      key={opt.raw.signature}
+                      type="button"
+                      onClick={() => setSelectedSig(opt.raw.signature)}
+                      className={`w-full px-3 py-2 rounded-[6px] border flex items-center justify-between gap-2 text-left cursor-pointer ${
+                        sel
+                          ? 'bg-[var(--accent)] text-white border-[var(--accent)] font-semibold'
+                          : 'bg-[var(--surface-2)]/60 border-[var(--line)] text-[var(--ink)] hover:border-[var(--line-strong)]'
+                      }`}
+                    >
+                      <span className="sx-mono text-[11.5px] truncate">
+                        {opt.structure} · {opt.type} ${fmtStrike(opt.strike)}
+                      </span>
+                      <span className="sx-mono text-[11px] shrink-0">
+                        {fmtUsdcPrecise(opt.pricePerContract)} · {fmtMultiple(opt.maxPayoutMultiple)}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             ) : (
               <div>
@@ -198,7 +256,7 @@ export function InteractiveChainPreview({
                       <div key="spot-divider" className="my-1.5 flex items-center gap-2">
                         <div className="flex-1 h-px bg-[var(--accent)]/35" />
                         <span className="px-2 py-0.5 rounded-[4px] bg-[var(--accent-soft)] border border-[var(--accent-border)] sx-mono text-[10px] font-semibold text-[var(--accent-text)]">
-                          {asset} now ${fmtStrike(spot)}
+                          {activeAsset} now ${fmtStrike(spot)}
                         </span>
                         <div className="flex-1 h-px bg-[var(--accent)]/35" />
                       </div>

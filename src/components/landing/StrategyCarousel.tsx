@@ -108,7 +108,7 @@ export function StrategyCarousel({ options }: StrategyCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
   const [stake, setStake] = useState(50);
-  const [simPrices, setSimPrices] = useState<Record<OptionStructure, number>>({
+  const [simPrices, setSimPrices] = useState<Record<string, number>>({
     Vanilla: SLIDES[0].defaultTarget,
     Spread: SLIDES[1].defaultTarget,
     Butterfly: SLIDES[2].defaultTarget,
