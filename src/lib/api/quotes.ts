@@ -73,6 +73,10 @@ function parseQuotesResponse(
 
   const orders = apiData.data?.orders || [];
   const nowMs = Date.now();
+  const parsedServerTs = apiData.data?.timestamp ? Date.parse(apiData.data.timestamp) : NaN;
+  // Use server timestamp when valid so minor client clock skew never wipes out active quotes
+  const quoteRefNowMs = Number.isFinite(parsedServerTs) ? parsedServerTs : nowMs;
+  const QUOTE_EXPIRY_GRACE_MS = 60_000;
 
   // Pass 1: Dynamically build priceFeed -> asset mapping from known feeds, tickers, and names
   const feedToAsset = new Map<string, string>(Object.entries(KNOWN_PRICE_FEEDS));
@@ -99,7 +103,12 @@ function parseQuotesResponse(
     const order = item?.order;
     if (!order || !Array.isArray(order.strikes) || order.strikes.length === 0) continue;
     if (!order.expiry || order.expiry * 1000 <= nowMs) continue;
-    if (order.orderExpiryTimestamp && order.orderExpiryTimestamp * 1000 <= nowMs) continue;
+    if (
+      order.orderExpiryTimestamp &&
+      order.orderExpiryTimestamp * 1000 + QUOTE_EXPIRY_GRACE_MS <= quoteRefNowMs
+    ) {
+      continue;
+    }
 
     const strikes = parseStrikeValues(order.strikes);
     const strike = strikes[0] || 0;
@@ -374,13 +383,22 @@ function parseQuotesResponse(
 
 export async function fetchQuotesPayload(): Promise<QuotesPayload> {
   const startedAt = performance.now();
-  const response = await fetch('/api/quotes');
+  const response = await fetch('/api/quotes', {
+    cache: 'no-store',
+  });
   if (!response.ok) {
     throw new Error(`Quotes API failed: ${response.statusText}`);
   }
   const apiData: ThetanutsApiResponse = await response.json();
   const latencyMs = Math.round(performance.now() - startedAt);
-  return parseQuotesResponse(apiData, latencyMs);
+  const payload = parseQuotesResponse(apiData, latencyMs);
+
+  // Guard against a transient stale upstream snapshot where all quotes are expired
+  if (payload.totalRawOrders > 0 && payload.options.length === 0) {
+    throw new Error('Received stale orderbook snapshot; retrying');
+  }
+
+  return payload;
 }
 
 export async function fetchThetanutsQuotes(): Promise<Option[]> {

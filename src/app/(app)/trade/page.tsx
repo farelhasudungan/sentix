@@ -228,7 +228,9 @@ function TradeTerminalContent() {
 
       {/* Bottom Terminal Status Bar */}
       <TerminalStatusBar
-        isLive={!quotesError && options.length > 0}
+        isLive={options.length > 0 && !quotesError}
+        isLoading={quotesLoading}
+        onRetry={() => refetchQuotes()}
         totalLiquidityUsd={quotesPayload?.totalLiquidityUsd ?? 0}
         latencyMs={quotesPayload?.latencyMs ?? 0}
         optionCount={options.length}

@@ -8,8 +8,14 @@ export function useQuotes() {
   return useQuery<QuotesPayload>({
     queryKey: ['thetanuts-quotes-v2'],
     queryFn: fetchQuotesPayload,
-    refetchInterval: 20000,
-    staleTime: 10000,
+    refetchInterval: 15000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchOnMount: 'always',
+    staleTime: 5000,
+    retry: 3,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 5000),
   });
 }
 
@@ -38,7 +44,9 @@ export async function fetchCandlesPage(params: {
   if (params.limit !== undefined) {
     qs.set('limit', String(params.limit));
   }
-  const res = await fetch(`/api/candles?${qs.toString()}`);
+  const res = await fetch(`/api/candles?${qs.toString()}`, {
+    cache: 'no-store',
+  });
   if (!res.ok) throw new Error('Failed to fetch candles');
   return res.json();
 }
@@ -48,7 +56,10 @@ export function useCandles(asset: string, interval: CandleInterval) {
     queryKey: ['candles', asset, interval],
     queryFn: () => fetchCandlesPage({ asset, interval }),
     refetchInterval: 20000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     staleTime: 10000,
+    retry: 2,
     enabled: Boolean(asset),
   });
 }

@@ -5,6 +5,8 @@ import { Activity } from 'lucide-react';
 
 interface TerminalStatusBarProps {
   isLive: boolean;
+  isLoading?: boolean;
+  onRetry?: () => void;
   totalLiquidityUsd: number;
   latencyMs: number;
   optionCount: number;
@@ -12,6 +14,8 @@ interface TerminalStatusBarProps {
 
 export function TerminalStatusBar({
   isLive,
+  isLoading = false,
+  onRetry,
   totalLiquidityUsd,
   latencyMs,
   optionCount,
@@ -23,17 +27,28 @@ export function TerminalStatusBar({
         })
       : '—';
 
+  const statusLabel = isLive ? 'Live' : isLoading ? 'Syncing' : 'Reconnecting';
+
   return (
     <footer className="hidden md:flex items-center justify-between h-7 px-4 border-t border-[var(--line)] bg-[var(--surface)] text-[11px] select-none shrink-0">
       <div className="flex items-center gap-4">
-        <span className="inline-flex items-center gap-1.5 text-[var(--ink-2)]">
+        <button
+          type="button"
+          onClick={() => onRetry?.()}
+          title={isLive ? 'OrderBook connected — click to refresh' : 'Click to reconnect quotes'}
+          className="inline-flex items-center gap-1.5 text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+        >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              isLive ? 'bg-[var(--positive)]' : 'bg-[var(--negative)]'
+              isLive
+                ? 'bg-[var(--positive)]'
+                : isLoading
+                  ? 'bg-[var(--accent)] animate-pulse'
+                  : 'bg-[var(--warning)] animate-pulse'
             }`}
           />
-          <span className="sx-mono text-[11px]">{isLive ? 'Live' : 'Offline'}</span>
-        </span>
+          <span className="sx-mono text-[11px]">{statusLabel}</span>
+        </button>
 
         <span className="h-3 w-px bg-[var(--line)]" />
 
